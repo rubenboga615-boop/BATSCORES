@@ -1,0 +1,1 @@
+{"name":"anime-character-web","private":true,"type":"module","dependencies":{"@gltf-transform/core":"^4.5.1","@gltf-transform/extensions":"^4.5.1","@gltf-transform/functions":"^4.5.1","esbuild":"^0.28.2","gltf-validator":"^2.0.0-dev.3.10","manifold-3d":"^4.0.0","meshoptimizer":"^1.3.0","three":"^0.188.0","watlas":"^1.0.1"}}

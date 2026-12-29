@@ -1,0 +1,37 @@
+# L'atelier de personnages
+
+Fabrique un personnage 3D entièrement par du code et l'écrit dans un fichier **GLB** standard (Unity, Unreal, Godot, three.js, Blender).
+
+    cd web && npm install
+    ./make.sh Suzu          # environ 100 000 triangles -> dist/suzu.glb et dist/suzu.png
+    ./make.sh Suzu 0.12     # environ 35 000 triangles, pour un personnage vu de loin (mèches moins nettes)
+
+## Les étapes
+1. **Modeler** : `../suzu/models/` contient les tableaux de mesures (visage, cheveux, corps, vêtements).
+2. **Simuler** : `models/cloth.ts` calcule la jupe comme un tissu posé sur la forme mesurée des jambes ; cheveux, queue et oreilles suivent. Tout est écrit dans les animations.
+3. **Contrôler** : `pierced()` rejoue chaque animation et cherche la peau qui traverse la jupe. `make.sh` s'arrête s'il en trouve.
+4. **Exporter** : `unwrap.mjs` allège et déplie les surfaces, `export.ts` grave les dessins dans de vraies textures, `glb.mjs` écrit le fichier et le passe au validateur glTF de Khronos.
+5. **Regarder** : `look.mjs` ouvre le GLB avec un lecteur neutre et le photographie.
+
+## Créer un autre personnage
+Copier `suzu/` sous un nouveau nom, renommer `models/suzu.ts`, puis changer :
+
+| Quoi | Où |
+| --- | --- |
+| Proportions du corps | `models/figure.ts`, `models/rig.ts` |
+| Coiffure et couleur | `models/hair.ts`, `src/player/paint/hair.ts` |
+| Yeux, sourcils, bouche, maquillage | `src/player/face.ts` |
+| Haut | `models/torso.ts`, `src/player/paint/torso.ts` |
+| Jupe, manches, ceinture | `models/outfit.ts`, `src/player/paint/coat.ts` |
+| Oreilles, queue | `models/fox.ts` |
+| Allures | `models/gaits.ts`, `models/moves.ts` |
+
+`CLIPS=Sprint_Loop node bake.mjs ...` ne calcule qu'une animation, pour essayer vite.
+
+## Limites
+- Le contour noir et l'ombre nette « anime » sont un shader : le GLB contient les couleurs, pas ce rendu.
+- Les yeux sont dans la texture : pas encore de clignement ni d'expressions dans le GLB.
+- Une seule corpulence a été éprouvée. Un corps très différent demandera de reprendre les mesures.
+
+## Licences
+Méthode et code de base : [anime-pilot](https://github.com/andrewtdiz/anime-pilot), (c) 2026 Andrew DiZenzo, MIT (garder l'avis de licence). Aucun code de Clay Engine. Outils : three.js, Manifold (Apache 2.0), watlas/xatlas, meshoptimizer, glTF-Transform.

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Suzu, la coursière renarde</title>
+<meta name="claude:search" content="Visionneuse 3D d'un personnage d'anime original, Suzu, une coursière renarde aux cheveux roux, avec oreilles, queue et kimono turquoise. On la fait tourner au doigt, on zoome, on change son allure (repos, marche, course) et le cadrage. Personnage 3D en style cel-shading, modèle animé, model viewer, character turntable.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kiwi+Maru:wght@500&family=Zen+Maru+Gothic:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#e7dccb;color:#2a1512;font:16px/1.45 "Zen Maru Gothic",system-ui,sans-serif;overflow:hidden}
+main{height:100%;display:flex;flex-direction:column}
+#stage{position:relative;flex:1;min-height:0;touch-action:none;cursor:grab}
+#stage canvas{position:absolute;inset:0;display:block}
+header{position:absolute;z-index:1;left:20px;top:16px;pointer-events:none;transition:opacity .3s}
+h1{margin:0;font:500 clamp(34px,6vw,52px)/1.05 "Kiwi Maru",serif}
+header p{margin:4px 0 0}
+#wait{position:absolute;z-index:2;inset:auto 0 40%;margin:auto;width:min(260px,70%);text-align:center}
+#wait i{display:block;height:8px;margin-top:10px;background:#cbb99d;border-radius:4px;overflow:hidden}
+#wait b{display:block;height:100%;width:0;background:#b4322f}
+footer{background:#17605e;color:#fff;padding:12px 16px 14px;border-top:5px solid #e0a63a}
+.row{display:flex;gap:8px;max-width:720px;margin:0 auto}
+.row+.row{margin-top:8px}
+button{flex:1;min-height:44px;padding:4px 6px;border:0;border-radius:10px;background:#0f4a49;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+button:hover{background:#0b3b3a}
+button[aria-pressed=true]{background:#f6ead8;color:#2a1512}
+button:focus-visible{outline:3px solid #e0a63a;outline-offset:2px}
+footer p{max-width:720px;margin:10px auto 0;font-size:13px}
+a{color:inherit}
+@media(max-width:480px){button{font-size:14px}}
+</style></head><body><main>
+<div id="stage" aria-label="Suzu en 3D. Glissez pour tourner, pincez pour zoomer."><header><h1>Suzu</h1><p>La coursière renarde</p></header>
+<div id="wait" role="status"><span id="say">Suzu arrive…</span><i><b id="bar"></b></i></div></div>
+<footer><div class="row" id="pace" role="group" aria-label="Allure"></div><div class="row" id="shot" role="group" aria-label="Cadrage"></div>
+<p>Glissez pour tourner, pincez pour zoomer. Construite d'après la méthode et le code d'<a href="https://github.com/andrewtdiz/anime-pilot">anime-pilot</a> d'Andrew DiZenzo (<a href="LICENSE.txt">licence MIT</a>).</p></footer>
+</main>
+<script type="module">
+{
+const $=i=>document.getElementById(i),stage=$('stage'),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const PACE=[['Repos','Idle_Loop'],['Marche','Walk_Loop'],['Trot','Jog_Loop'],['Course','Sprint_Loop']],SHOT=[['En pied',.9,4.4],['Buste',1.42,1.75],['Visage',1.54,1.05],['Rotation']];
+const press=(row,k)=>[...$(row).children].forEach((b,i)=>b.setAttribute('aria-pressed',i===k));
+for(const[id,list]of[['pace',PACE],['shot',SHOT]])$(id).innerHTML=list.map(l=>`<button type="button" aria-pressed="false">${l[0]}</button>`).join('');
+try{
+const{start}=await import('./viewer.js');
+const r=await fetch('suzu.bin');if(!r.ok)throw Error('suzu.bin '+r.status);
+const rd=r.body.getReader(),parts=[];let n=0;const ALL=15567176;
+for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;$('bar').style.width=Math.min(100,n/ALL*100)+'%';$('say').textContent=`Suzu arrive… ${(n/1e6).toFixed(1).replace('.',',')} Mo sur ${(ALL/1e6).toFixed(1).replace('.',',')}`}
+const all=new Uint8Array(n);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
+const v=await start(stage,all.buffer,location.hash==='#test');window.suzu=v;
+let goal={y:.9,far:4.4};const set=i=>{v.view.spin=i;$('shot').lastChild.setAttribute('aria-pressed',i)};
+[...$('pace').children].forEach((b,i)=>b.onclick=()=>{v.set(v.paces.findIndex(p=>p.name===PACE[i][1]));press('pace',i)});
+[...$('shot').children].forEach((b,i)=>b.onclick=()=>{if(i===3)return set(!v.view.spin);goal={y:SHOT[i][1],far:SHOT[i][2]};const s=v.view.spin&&i===0;press('shot',i);set(s);if(i)v.view.turn=.35});
+press('pace',0);press('shot',0);set(!still);
+const on=new Map();let gap=0;const far=f=>{goal.far=Math.max(.6,Math.min(7,f));const c=1.54-.64*Math.max(0,Math.min(1,(goal.far-1.05)/3.2));if(goal.y>c)goal.y=c};
+stage.onpointerdown=e=>{on.set(e.pointerId,[e.clientX,e.clientY]);stage.setPointerCapture(e.pointerId);set(false);gap=0};
+stage.onpointermove=e=>{const a=on.get(e.pointerId);if(!a)return;const dx=e.clientX-a[0],dy=e.clientY-a[1];on.set(e.pointerId,[e.clientX,e.clientY]);if(on.size===1){v.view.turn-=dx*.008;v.view.up=Math.max(-.05,Math.min(1.2,v.view.up+dy*.005))}else{const[p,q]=[...on.values()],d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(gap)far(goal.far*gap/d);gap=d}};
+stage.onpointerup=stage.onpointercancel=e=>{on.delete(e.pointerId);gap=0};
+stage.addEventListener('wheel',e=>{e.preventDefault();far(goal.far*Math.exp(e.deltaY*.001))},{passive:false});
+v.step(1/60);$('wait').remove();
+if(location.hash!=='#test'){let was=performance.now();const f=t=>{const dt=Math.min(.05,(t-was)/1e3);was=t;const k=1-Math.exp(-7*dt);v.view.y+=(goal.y-v.view.y)*k;v.view.far+=(goal.far-v.view.far)*k;document.querySelector('header').style.opacity=goal.far<3?0:1;v.step(dt);requestAnimationFrame(f)};requestAnimationFrame(f)}
+}catch(e){console.error(e);$('say').textContent="Suzu n'a pas pu s'afficher : ce navigateur n'a pas chargé la 3D. Rechargez la page, ou ouvrez-la dans un autre navigateur."}
+}
+</script></body></html>
