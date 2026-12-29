@@ -1,20 +1,20 @@
 // @ts-nocheck
 // Runs in the browser: draws each part's paint flat on its own sheet, and writes a plain GLB that any engine reads.
-import { BufferAttribute, CanvasTexture, LinearFilter, LinearSRGBColorSpace, Mesh, MeshStandardMaterial, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, RGBAFormat, SRGBColorSpace, Scene, ShaderMaterial, SkinnedMesh, TextureLoader, UnsignedByteType, Vector2, WebGLRenderTarget, WebGLRenderer } from "three";
+import { BufferAttribute, CanvasTexture, LinearFilter, LinearSRGBColorSpace, Mesh, MeshStandardMaterial, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, RGBAFormat, SRGBColorSpace, Scene, ShaderMaterial, SkinnedMesh, UnsignedByteType, Vector2, WebGLRenderTarget, WebGLRenderer } from "three";
 import { ShaderMaterial as Plain } from "three-real";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
-import { assets } from "clay"; import { unpack } from "./unpack"; import { paintPilot } from "PLAYER/look";
-const loads = []; assets.texture = (p) => { let ok; loads.push(new Promise((r) => { ok = r; })); return new TextureLoader().load(p.replace("assets/textures/", ""), ok); };
+import { loads } from "./textures"; import { unpack } from "./unpack"; import { paintPilot } from "PLAYER/look";
 /** Pixels a side of each part's sheet. */
 const SIZE = { Face: 2048, Hair: 1024, Torso: 1024, Legs: 1024, Coat: 2048 };
-export async function make(file, name) {
+/** `file` is an address or the bytes themselves; `change(root, clips)` may alter her once she is painted; `fine` scales the sheets. */
+export async function make(file, name, change = (root, clips) => {}, fine = 1) {
     const renderer = new WebGLRenderer(); renderer.autoClear = false;
-    const { root, clips } = unpack(await (await fetch(file)).arrayBuffer()); root.updateMatrixWorld(true);
+    const { root, clips } = unpack(typeof file === "string" ? await (await fetch(file)).arrayBuffer() : file); root.updateMatrixWorld(true);
     const meshes = []; root.traverse((o) => { if (o instanceof SkinnedMesh) { meshes.push(o); } });
-    const { face } = paintPilot(root); face.mood = 1; await Promise.all(loads); face.update({ position: { x: 0, y: 1.5, z: 4 } }, 0.001);
+    const { face } = paintPilot(root); face.mood = 1; await Promise.all(loads); change(root, clips); face.update({ position: { x: 0, y: 1.5, z: 4 } }, 0.001);
     const camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1), sheets = {};
     for (const m of meshes) {
-        const size = SIZE[m.name] * 2, paint = m.material, target = (type = UnsignedByteType) => new WebGLRenderTarget(size, size, { format: RGBAFormat, type, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false });
+        const size = SIZE[m.name] * fine * 2, paint = m.material, target = (type = UnsignedByteType) => new WebGLRenderTarget(size, size, { format: RGBAFormat, type, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false });
         // The part's own shader, laid out flat and lit from everywhere alike.
         const fragment = paint.fragmentShader, main = fragment.indexOf("void main() {"), flat = new ShaderMaterial({ uniforms: paint.uniforms, lights: true, side: 2, blending: NoBlending, depthTest: false,
             vertexShader: `attribute vec2 flat_; varying vec4 vPaint; varying vec2 vArt; varying vec3 vN; varying vec3 vWorld; varying vec3 vLamp;
@@ -40,7 +40,7 @@ void main() { vec4 c = texture2D(t, q); if (c.a < 0.5) { vec4 sum = vec4(0.0); f
         for (let i = 0; i < 24; i++) { grow.uniforms.t.value = a.texture; renderer.setRenderTarget(b); renderer.clear(); renderer.render(page, camera); [a, b] = [b, a]; }
         const px = new Uint8Array(size * size * 4); renderer.readRenderTargetPixels(a, 0, 0, size, size, px); renderer.setRenderTarget(null); a.dispose(); b.dispose();
         const big = new OffscreenCanvas(size, size), image = new ImageData(size, size); for (let y = 0; y < size; y++) { image.data.set(px.subarray((size - 1 - y) * size * 4, (size - y) * size * 4), y * size * 4); } for (let i = 3; i < image.data.length; i += 4) { image.data[i] = 255; } big.getContext("2d").putImageData(image, 0, 0);
-        const canvas = document.createElement("canvas"); canvas.width = canvas.height = SIZE[m.name]; const g = canvas.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(big, 0, 0, canvas.width, canvas.height); sheets[m.name] = canvas;
+        const canvas = document.createElement("canvas"); canvas.width = canvas.height = SIZE[m.name] * fine; const g = canvas.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(big, 0, 0, canvas.width, canvas.height); sheets[m.name] = canvas;
     }
     // What goes into the file: her meshes with one picture each, her bones, her clips.
     const outlines = []; root.traverse((o) => { if (o.name.endsWith(" outline")) { outlines.push(o); } }); outlines.forEach((o) => o.removeFromParent());
@@ -64,5 +64,6 @@ void main() { vec4 c = texture2D(t, q); if (c.a < 0.5) { vec4 sum = vec4(0.0); f
     }
     root.name = name; for (const c of clips) { c.name = c.name.replace("_Loop", ""); }
     const glb = await new GLTFExporter().parseAsync(root, { binary: true, animations: clips, onlyVisible: false });
+    renderer.dispose(); renderer.forceContextLoss();
     return { glb, sheets, bones: bones.length };
 }
