@@ -52,6 +52,13 @@ void main() { vec4 c = texture2D(t, q); if (c.a < 0.5) { vec4 sum = vec4(0.0); f
         const map = new CanvasTexture(sheets[m.name]); map.colorSpace = SRGBColorSpace; map.name = name + "_" + m.name;
         m.material = new MeshStandardMaterial({ map, roughness: 0.95, metalness: 0 }); m.material.name = name + "_" + m.name;
         const g = m.geometry, f = g.getAttribute("flat_"), uv = new Float32Array(f.count * 2); for (let i = 0; i < f.count; i++) { uv[i * 2] = f.getX(i); uv[i * 2 + 1] = 1 - f.getY(i); }
+        // Her face is drawn live in the game (game/visage.gdshader): it needs each spot's place on the drawing in millimetres, its bare paint and how open it lies.
+        // Her hair needs its strand, height and how it gives way in profile.
+        if (m.name === "Face" || m.name === "Hair") {
+            const U = g.getAttribute("uv"), C = g.getAttribute("color"), on = m.name === "Face", n = U.count, a = new Float32Array(n * 2), b = new Float32Array(n * 2), c = new Float32Array(n * 2), P = g.getAttribute("position");
+            for (let i = 0; i < n; i++) { a[i * 2] = U.getX(i); a[i * 2 + 1] = on ? U.getY(i) - 1480 : U.getY(i); b[i * 2] = on ? C.getX(i) : Math.floor(C.getW(i)); b[i * 2 + 1] = on ? C.getY(i) : 0; c[i * 2] = on ? C.getZ(i) : 0; c[i * 2 + 1] = on ? C.getW(i) : 0; }
+            g.setAttribute("uv1", new BufferAttribute(a, 2)); g.setAttribute("uv2", new BufferAttribute(b, 2)); g.setAttribute("uv3", new BufferAttribute(c, 2));
+        }
         map.flipY = false; g.setAttribute("uv", new BufferAttribute(uv, 2)); g.deleteAttribute("flat_"); g.deleteAttribute("color");
         const N = g.getAttribute("normal"), n = new Float32Array(N.count * 3); for (let i = 0; i < N.count; i++) { const x = N.getX(i), y = N.getY(i), z = N.getZ(i), l = Math.hypot(x, y, z) || 1; n.set([x / l, y / l, z / l], i * 3); } g.setAttribute("normal", new BufferAttribute(n, 3));
 // Each bone once to a point, and shares that come to exactly one.

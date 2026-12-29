@@ -3,20 +3,27 @@ class_name Personnage extends Node3D
 ##   var suzu := Personnage.new(); suzu.fichier = preload("res://suzu.glb"); add_child(suzu); suzu.jouer("Run")
 @export var fichier: PackedScene
 @export var contour := true
-var anim: AnimationPlayer; var os: Skeleton3D; var vent: Vent
-static var _manga: Shader = preload("manga.gdshader"); static var _trait: Shader = preload("contour.gdshader")
+var anim: AnimationPlayer; var os: Skeleton3D; var vent: Vent; var visage: Visage
+static var _manga: Shader = preload("manga.gdshader"); static var _trait: Shader = preload("contour.gdshader"); static var _visage: Shader = preload("visage.gdshader"); static var _trait_visage: Shader = preload("visage_contour.gdshader"); static var _sourcils: Shader = preload("visage_sourcils.gdshader")
 
 func _ready() -> void:
 	var corps := fichier.instantiate(); add_child(corps)
 	anim = corps.find_child("AnimationPlayer", true, false); os = corps.find_children("*", "Skeleton3D", true, false)[0]
 	for a in anim.get_animation_list(): anim.get_animation(a).loop_mode = Animation.LOOP_LINEAR
 	anim.playback_default_blend_time = 0.2
+	visage = Visage.new(); var cedent: Array[ShaderMaterial] = []
 	for m: MeshInstance3D in corps.find_children("*", "MeshInstance3D", true, false):
 		for i in m.mesh.get_surface_count():
-			var d := m.mesh.surface_get_material(i) as BaseMaterial3D; var s := ShaderMaterial.new(); s.shader = _manga; var visage := d.resource_name.ends_with("_Face")
-			s.set_shader_parameter("paint", d.albedo_texture); s.set_shader_parameter("face", 1.0 if visage else 0.0); s.set_shader_parameter("skin", 1.0 if d.resource_name.ends_with("_Torso") else 0.0)
-			if contour: var c := ShaderMaterial.new(); c.shader = _trait; c.set_shader_parameter("paint", d.albedo_texture); c.set_shader_parameter("width", 1.1 if visage else 1.7); s.next_pass = c
+			var d := m.mesh.surface_get_material(i) as BaseMaterial3D; var s := ShaderMaterial.new(); s.shader = _manga; var au_visage := d.resource_name.ends_with("_Face")
+			s.set_shader_parameter("paint", d.albedo_texture); s.set_shader_parameter("face", 1.0 if au_visage else 0.0); s.set_shader_parameter("skin", 1.0 if d.resource_name.ends_with("_Torso") else 0.0)
+			if contour: var c := ShaderMaterial.new(); c.shader = _trait; c.set_shader_parameter("paint", d.albedo_texture); c.set_shader_parameter("width", 1.1 if au_visage else 1.7); s.next_pass = c
 			m.set_surface_override_material(i, s)
+			if d.resource_name.ends_with("_Hair"): for h: ShaderMaterial in ([s, s.next_pass] if contour else [s]): h.set_shader_parameter("cheveux", 1.0); cedent.append(h)
+			if au_visage and m.mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_CUSTOM0:
+				var v := ShaderMaterial.new(); v.shader = _visage; var t := ShaderMaterial.new(); t.shader = _trait_visage; var b := ShaderMaterial.new(); b.shader = _sourcils; b.render_priority = 1; v.next_pass = b; if contour: b.next_pass = t
+				visage.maille = m; visage.surface = i; visage.proche = v; visage.loin = s; visage.peaux = [v, t, b]
+	if visage.maille: visage.peaux.append_array(cedent); os.add_child(visage)
+	else: visage.free(); visage = null
 	vent = Vent.new(); os.add_child(vent)
 
 func jouer(nom: String) -> void: anim.play(nom)

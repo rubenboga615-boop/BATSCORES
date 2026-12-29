@@ -9,14 +9,26 @@ uniform float skin = 0.0;
 // 1 on the face: its light comes from the side only, so that no shadow cuts across nose and cheeks.
 uniform float face = 0.0;
 varying vec3 tone;
+uniform float cheveux = 0.0; uniform float uSide = 0.0; uniform vec3 uAhead = vec3(0.0, 0.0, 0.001); uniform vec3 oeil;
+// Seen from the side her near cheek goes back, and the hair before it with it.
+vec3 cede(vec3 at, vec2 strand, float held) {
+	if (cheveux < 0.5 || uSide == 0.0) { return at; }
+	float near = max(0.0, uSide * (mod(held, 2.0) * 2.0 - 1.0)), moved = floor(held * 0.5), grown = length(uAhead);
+	float lock = step(2.0, mod(floor(strand.x / 10.0), 5.0)) * smoothstep(1.645, 1.570, strand.y);
+	vec3 eye = normalize(oeil - at) * grown, outward = mix(cross(vec3(0.0, 1.0, 0.0), uAhead) * sign(uSide), eye, lock * smoothstep(0.0, -0.22, dot(eye, uAhead) / (grown * grown)));
+	return at + near * (outward * floor(moved / 512.0) - uAhead * mod(moved, 512.0) / 8.0);
+}
+void vertex() { VERTEX = cede(VERTEX, UV2, CUSTOM0.x); }
 void fragment() {
-	vec3 c = texture(paint, UV).rgb;
+	// Worked out in screen colours, which is what Compatibility paints in; the other renderers want linear light.
+	vec3 c = texture(paint, UV).rgb; if (!OUTPUT_IS_SRGB) { c = pow(c, vec3(1.0 / 2.2)); }
 	float warm = skin * smoothstep(0.02, 0.10, c.r - c.b) * smoothstep(0.10, 0.30, c.r);
 	float dark = smoothstep(0.30, 0.10, dot(c, vec3(0.2126, 0.7152, 0.0722)));
 	tone = mix(mix(shade, shade * vec3(0.82, 0.84, 0.84), dark), skin_shade, max(warm, face));
 	float rim = smoothstep(0.62, 0.82, 1.0 - max(0.0, dot(NORMAL, VIEW))) * (1.0 - face);
 	// Kept a little under white, so that light has room; dark cloth gets a thin cool rim.
-	ALBEDO = c * 0.93 * (1.0 + 0.25 * rim * dark) + vec3(0.020, 0.024, 0.036) * rim * dark;
+	ALBEDO = c * mix(0.93, 1.0, max(warm, face)) * (1.0 + 0.25 * rim * dark) + vec3(0.020, 0.024, 0.036) * rim * dark;
+	if (!OUTPUT_IS_SRGB) { ALBEDO = pow(ALBEDO, vec3(2.2)); tone = pow(tone, vec3(2.2)); }
 }
 void light() {
 	vec3 n = NORMAL;

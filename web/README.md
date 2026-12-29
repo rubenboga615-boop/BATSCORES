@@ -44,6 +44,20 @@ Pièges rencontrés : des poids déjà convertis l'étaient une seconde fois à 
 
 À faire : un seul visage humain pour tous (hommes compris), cheveux courts trop en casque, squelette à deux jambes seulement (pas encore de quadrupèdes ni d'ailes).
 
+## Dans Godot : dossier `game/`
+
+`Personnage` charge un GLB de l'atelier et lui met le dessin manga, le contour, le vent (`Vent`) et le visage vivant (`Visage`).
+
+```gdscript
+var suzu := Personnage.new(); suzu.fichier = preload("res://suzu.glb"); add_child(suzu); suzu.jouer("Walk")
+suzu.visage.exprimer("joie")      # neutre sourire joie rire tristesse colere surprise peur determination timidite clin sommeil
+suzu.visage.regarder(ami)         # un noeud, un point, ou null ; la tête suit, puis les yeux
+suzu.visage.parle = true          # la bouche bouge ; elle cligne des yeux toute seule
+Vent.souffle = Vector3(3, 0, 0)   # pour tout le monde
+```
+
+Le visage est dessiné par `visage.gdshader` à partir de courbes en millimètres. Au-delà de `portee` (14 m) la texture peinte le remplace. La bouche n'est pas calée sur un son. Les couleurs sont réglées pour le rendu Compatibility ; Forward+ et Mobile sont prévus mais pas essayés. Retirer un personnage affiche des messages « material is null » dans la console, à corriger.
+
 ## Limites
 - Le contour noir et l'ombre nette « anime » sont un shader : le GLB contient les couleurs, pas ce rendu.
 - Les yeux sont dans la texture : pas encore de clignement ni d'expressions dans le GLB.

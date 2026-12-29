@@ -11,7 +11,7 @@ await b.close(); server.close();
 // Keys that say nothing new go.
 const { NodeIO } = await import("@gltf-transform/core"), { ALL_EXTENSIONS } = await import("@gltf-transform/extensions"), { dedup, prune, resample } = await import("@gltf-transform/functions"), io = new NodeIO().registerExtensions(ALL_EXTENSIONS), doc = await io.read(out);
 const { rmSync } = await import("fs"); rmSync(flat); rmSync(js);
-await doc.transform(resample({ tolerance: 0.0002 }), dedup(), prune({ keepLeaves: true })); doc.getRoot().getAsset().copyright = "Built with a method and code after anime-pilot, (c) 2026 Andrew DiZenzo, MIT License"; await io.write(out, doc);
+await doc.transform(resample({ tolerance: 0.0002 }), dedup(), prune({ keepLeaves: true, keepAttributes: true })); doc.getRoot().getAsset().copyright = "Built with a method and code after anime-pilot, (c) 2026 Andrew DiZenzo, MIT License"; await io.write(out, doc);
 const g = readFileSync(out), n = g.readUInt32LE(12), j = JSON.parse(g.toString("utf8", 20, 20 + n)); let tri = 0; for (const m of j.meshes) { for (const q of m.primitives) { tri += j.accessors[q.indices].count / 3; } }
 console.log(out, (g.length / 1e6).toFixed(1), "MB,", tri, "triangles,", j.materials.length, "materials,", j.images.length, "images, skins", j.skins.length, "joints", j.skins[0].joints.length, "clips", j.animations.map((a) => a.name).join(" "));
 const report = await (await import("gltf-validator")).default.validateBytes(new Uint8Array(g)); console.log("validator: errors", report.issues.numErrors, "warnings", report.issues.numWarnings, [...new Set(report.issues.messages.filter((m) => m.severity < 2).map((m) => m.code))].join(" "));
