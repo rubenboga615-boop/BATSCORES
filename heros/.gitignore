@@ -1,0 +1,8 @@
+# Les images de référence et tout ce qui en est tiré restent hors du dépôt public.
+ref/
+mh/
+__pycache__/
+*.npz
+*.png
+*.glb
+*.log
