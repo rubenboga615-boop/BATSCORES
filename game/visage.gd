@@ -41,6 +41,21 @@ var but := PackedFloat32Array(); var etat := PackedFloat32Array(); var courbe :=
 var suivant := 2.2; var depuis := -1.0; var double := false; var heure := 0.0
 var regard := Vector2.ZERO; var saut := Vector2.ZERO; var prochain_saut := 1.0; var tourne := Vector2.ZERO; var voix := 0.0
 static var _pts := {}
+## A man's lines, in the same places of the same lists; `homme` is set before he enters the tree.
+var homme := false; var bouche := 1434.0; var traces := {}; static var _pts_h := {}
+const TEINTE := [Vector3(0.6353, 0.2902, 0.0863), Vector3(0.4314, 0.1647, 0.0627), Vector3(0.8863, 0.5412, 0.1216), Vector3(0.9843, 0.7412, 0.2353), Vector3(1.0, 0.8863, 0.4941), Vector3(0.4784, 0.1804, 0.0549), Vector3(0.2902, 0.1098, 0.0549), Vector3(0.1647, 0.0588, 0.0471), Vector3(0.1647, 0.0627, 0.0510), Vector3(0.4157, 0.1647, 0.0706)]
+const TEINTE_H := [Vector3(0.15, 0.14, 0.66), Vector3(0.08, 0.07, 0.36), Vector3(0.20, 0.27, 0.93), Vector3(0.90, 0.68, 0.42), Vector3(1.0, 0.88, 0.56), Vector3(0.09, 0.08, 0.42), Vector3(0.09, 0.08, 0.36), Vector3(0.04, 0.03, 0.17), Vector3(0.04, 0.03, 0.14), Vector3(0.13, 0.11, 0.42)]
+static func _tracer_h() -> void:
+	var lid := [[-17.0, -5.5], [-15.0, -3.0], [-11.0, 0.2], [-6.0, 3.0], [0.0, 4.9], [6.0, 5.9], [12.0, 6.4], [17.0, 6.3], [21.5, 5.2]]
+	_pts_h = {"lid": _le_long(lid, 16), "under": _le_long([[-19.0, -5.4], [-17.0, -4.0], [-14.6, -1.8]] + lid.slice(2), 16),
+		"low": _le_long([[21.5, 5.2], [20.6, 1.8], [18.2, -1.9], [14.2, -4.8], [9.0, -6.7], [3.0, -7.7], [-3.0, -8.0], [-9.0, -7.6], [-14.0, -6.7], [-17.0, -5.5]], 16),
+		"top": _le_long([[-19.0, -5.2], [-15.0, -0.9], [-9.4, 3.1], [-3.2, 6.3], [4.0, 8.5], [11.0, 9.7], [17.0, 10.0], [23.0, 9.4], [29.0, 7.9]], 16),
+		"wing": _le_long([[29.0, 7.9], [25.0, 5.7], [23.0, 3.3], [21.0, 0.8], [19.4, -1.2], [20.2, 0.6], [20.9, 2.7], [21.5, 5.2]], 11),
+		"t0": _le_long([[16.0, 8.8], [19.0, 9.2], [21.5, 10.0], [23.6, 11.2]], 5), "t1": _le_long([[20.0, 7.6], [23.0, 8.0], [25.5, 8.9], [27.6, 10.2]], 5), "t2": _le_long([[-11.0, 1.2], [-14.0, -1.4], [-16.6, -3.6], [-19.6, -5.6]], 5),
+		"crease": _le_long([[19.0, 13.2], [12.0, 13.4], [4.0, 12.4], [-3.0, 10.2], [-8.6, 7.0], [-12.6, 3.6]], 8),
+		"brow": _le_long([[15.0, 1501.2], [20.0, 1503.0], [27.0, 1505.2], [34.0, 1507.2], [41.0, 1509.0], [48.0, 1510.4], [55.0, 1511.0], [61.0, 1510.4], [66.0, 1508.4]], 12),
+		"mouth": _le_long([[0.2, 1427.0], [4.0, 1427.2], [8.0, 1427.0], [12.6, 1426.2]], 8),
+		"nose": _le_long([[0.2, 1466.0], [-3.4, 1457.0], [-7.6, 1447.6], [-4.0, 1444.4], [0.4, 1441.6], [0.5, 1448.0], [0.4, 1456.0], [0.3, 1464.0]], 8)}
 
 static func _large(l: Array) -> Array:
 	return l.map(func(p): return [p[0], p[1] + 1.9 * exp(-(p[0] - 1.0) * (p[0] - 1.0) / 170.0) * (1.0 if p[1] > 1.5 else (-0.35 if p[1] < -4.0 else 0.0))])
@@ -67,8 +82,13 @@ static func _tracer() -> void:
 
 func _ready() -> void:
 	if _pts.is_empty(): _tracer()
+	if homme and _pts_h.is_empty(): _tracer_h()
+	traces = _pts_h if homme else _pts
+	for m in peaux: m.set_shader_parameter("uTeinte", TEINTE)
+	if homme:
+		bouche = 1427.0; for m in peaux: m.set_shader_parameter("homme", 1.0); m.set_shader_parameter("uBouche", bouche); m.set_shader_parameter("uOeil", Vector2(36.8, 1489.0)); m.set_shader_parameter("uSourcil", Vector3(0.150, 0.125, 0.235)); m.set_shader_parameter("uTeinte", TEINTE_H)
 	but.resize(CLES.size()); etat.resize(CLES.size()); courbe.resize(260); suivant = 1.2 + randf() * 2.0
-	for i in 8: courbe[220 + i] = _pts["nose"][i]
+	for i in 8: courbe[220 + i] = traces["nose"][i]
 	exprimer("neutre"); etat = but.duplicate()
 	var k := get_skeleton(); tete = k.find_bone("Head"); cou = k.get_bone_parent(tete); repos = k.get_bone_global_rest(tete).basis.orthonormalized()
 
@@ -78,6 +98,10 @@ func exprimer(nom: String, force := 1.0) -> void:
 	humeur = nom
 	for i in CLES.size():
 		var calme: float = REPOS.get(CLES[i], 0.0); but[i] = lerpf(calme, EXPRESSIONS[nom].get(CLES[i], calme), force)
+	if homme:
+		# He shows less: hardly a blush, and no smile when at rest.
+		but[CLES.find("blush")] *= 0.30 if nom != "timidite" else 0.75
+		if nom == "neutre": but[CLES.find("smile")] = -0.15; but[CLES.find("bi")] = 0.0
 func immediat() -> void: etat = but.duplicate()
 ## Look at a node or a place in the world; null: straight ahead.
 func regarder(quoi: Variant) -> void: cible = quoi; cligner()
@@ -88,11 +112,11 @@ func _e(nom: String) -> float: return etat[CLES.find(nom)]
 
 func _oeil(at: int, ferme: float, cote: float, aside: float) -> void:
 	var arch := _e("arch"); var lift := _e("lid"); var tilt := _e("tilt"); var low := _e("low")
-	var seam := func(x: float) -> float: return lerpf(-7.6 + 0.018 * x * x, 3.4 - 0.030 * (x - 2.0) * (x - 2.0), arch)
+	var seam := func(x: float) -> float: return lerpf(-7.6 + 0.018 * x * x, 3.4 - 0.030 * (x - 2.0) * (x - 2.0), arch) if not homme else lerpf(-5.6 + 0.012 * x * x + 0.10 * x, 2.6 - 0.022 * (x - 2.0) * (x - 2.0), arch)
 	# In profile the upper lid is drawn higher, most of all its outer corner. An expression moves its middle or tilts it.
 	var rise := func(x: float) -> float: return aside * (2.9 + (0.0125 if x > 4.0 else 0.006) * (x - 4.0) * (x - 4.0)) + lift * exp(-(x - 1.0) * (x - 1.0) / 130.0) + tilt * clampf((x - 4.0) / 16.0, -1.0, 0.55) * smoothstep(-17.5, -9.0, x)
 	var narrow := func(x: float) -> float: return 3.4 * aside * smoothstep(3.0, 13.0, -x)
-	var P := _pts; var p: Vector2
+	var P := traces; var p: Vector2
 	for i in 16:
 		p = P["lid"][i]; p.y += rise.call(p.x); p.x += narrow.call(p.x); p.y = lerpf(p.y, seam.call(p.x), ferme); courbe[at + i] = p
 		p = P["under"][i]; p.y += rise.call(p.x); p.y = lerpf(p.y, seam.call(p.x), ferme); courbe[at + 74 - i] = p
@@ -108,14 +132,14 @@ func _oeil(at: int, ferme: float, cote: float, aside: float) -> void:
 func _bouche(ouvert: float) -> void:
 	var s := _e("smile"); var w := _e("wide"); var rond := _e("round")
 	for i in 8:
-		var t := i / 7.0; var p: Vector2 = _pts["mouth"][i]; p.x = p.x * w + 1.2 * s * t; p.y += s * (2.6 * t * t - 0.5); courbe[228 + i] = p
-	var large := 11.5 * w; var coin := 1434.0 + 2.4 * s; var haut := 1434.3 + 0.32 * ouvert * rond; var bas := haut - ouvert * lerpf(1.0, 1.25, rond)
+		var t := i / 7.0; var p: Vector2 = traces["mouth"][i]; p.x = p.x * w + 1.2 * s * t; p.y += s * (2.6 * t * t - 0.5); courbe[228 + i] = p
+	var large := 11.5 * w; var coin := bouche + 2.4 * s; var haut := bouche + 0.3 + 0.32 * ouvert * rond; var bas := haut - ouvert * lerpf(1.0, 1.25, rond)
 	# Round it is an oval. Otherwise the upper lip runs from corner to corner and all the opening hangs below it; angry, its corners fall.
 	for i in 12:
 		var x := -1.0 + 2.0 * i / 11.0; var a := PI * (1.0 - i / 11.0); var o := Vector2(large * cos(a), lerpf(bas, haut, 0.5) + (haut - bas) * 0.5 * sin(a))
 		courbe[236 + i] = Vector2(large * x, lerpf(haut, coin, x * x)).lerp(o, rond)
 		x = -x; a = -PI * i / 11.0; o = Vector2(large * cos(a), lerpf(bas, haut, 0.5) + (haut - bas) * 0.5 * sin(a))
-		courbe[248 + i] = Vector2(large * x, lerpf(bas, minf(coin, 1434.3 + 2.4 * s), pow(absf(x), 2.4 if s >= 0.0 else 3.2))).lerp(o, rond)
+		courbe[248 + i] = Vector2(large * x, lerpf(bas, minf(coin, bouche + 0.3 + 2.4 * s), pow(absf(x), 2.4 if s >= 0.0 else 3.2))).lerp(o, rond)
 
 func _process_modification_with_delta(dt: float) -> void:
 	var k := get_skeleton(); var cam := get_viewport().get_camera_3d(); if tete < 0 or cam == null: return

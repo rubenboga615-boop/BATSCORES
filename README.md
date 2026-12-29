@@ -38,3 +38,9 @@ Measured in Chromium with its profiler (a phone's browser runs on one thread, so
 - The cloth takes at most two steps a picture and at most four substeps a step (`fit_max_substeps`, added to ThreadFit's engine). Before, fast limbs asked for sixteen, and a slow phone had to do more steps the slower it was.
 - `Terrain._fondre` melts what never moves into one mesh for each paint; one shadow pass instead of two.
 - `jeu/web.py` takes out two questions the web glue put to the graphics chip at every picture, each of which made everything wait.
+
+## Astre, the second character
+`astre/` builds a man with two swords from code, on Suzu's bones and in her drawn style. `python3 astre/assembler.py` writes `astre.glb` (about 66,000 triangles, 165 bones), `python3 astre/epees.py` writes `epees.glb`; `python3 astre/essai.py <prefix>` draws him without any engine.
+- `base.py` body measures, fields, drawing; `corps.py` body, coat, trousers, boots; `habits.py` tails, collar, gold, tassels; `cheveux.py` hair; `coups.py` three sword cuts, solved from where the fist goes and where the blade points.
+- He walks with Suzu's clips: same bone directions, longer legs, so longer steps (`allure.gd`, `taille`).
+- His face is Suzu's live face with other lines and colours (`visage.gd`, `homme`). Coat tails, tassels, earrings and locks swing with Godot's spring bones (`balance.gd`), his legs and a seat in their way. `epees.gd` puts the swords in his fists.

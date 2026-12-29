@@ -3,6 +3,7 @@ class_name Interface extends Control
 signal appui(quoi: String)
 var manche := Vector2.ZERO; var vue := Vector2.ZERO; var courir := false; var contexte := "": set = _contexte
 var saut_dit := "Sauter": set = _saut
+var heros := "suzu"; var armes := false
 var regarde := false; var centre := Vector2.INF; var ou := {}; var images: Label # a finger on the view; where the stick was laid; where each finger was; pictures a second
 var doigts := {}; var feuille := ""; var choisi := ""; var astuce := 9.0
 const SARCELLE := Color("1f6f6c"); const CREME := Color("fff3e0"); const OR := Color("e8b04a"); const ROUGE := Color("c0392f")
@@ -23,13 +24,14 @@ const R := 105.0
 ## Name, middle, radius, colour, words.
 func ronds() -> Array:
 	var w := size.x; var h := size.y
-	var l := [["saut", Vector2(w - 125, h - 125), 78.0, ROUGE, saut_dit], ["courir", Vector2(w - 292, h - 92), 58.0, OR if courir else SARCELLE, "Courir"], ["coup", Vector2(w - 272, h - 226), 58.0, SARCELLE, "Coup"], ["pied", Vector2(w - 132, h - 290), 58.0, SARCELLE, "Coup de pied"], ["esquive", Vector2(w - 418, h - 80), 50.0, SARCELLE, "Esquive"]]
+	var l := [["saut", Vector2(w - 125, h - 125), 78.0, ROUGE, saut_dit], ["courir", Vector2(w - 292, h - 92), 58.0, OR if courir else SARCELLE, "Courir"], ["coup", Vector2(w - 272, h - 226), 58.0, SARCELLE, "Épées" if heros == "astre" else "Coup"], ["pied", Vector2(w - 132, h - 290), 58.0, SARCELLE, "Coup de pied"], ["esquive", Vector2(w - 418, h - 80), 50.0, SARCELLE, "Esquive"]]
+	if heros == "astre": l.append(["armes", Vector2(w - 536, h - 80), 56.0, OR if armes else SARCELLE, "Ranger" if armes else "Dégainer"])
 	if contexte != "": l.append(["action", Vector2(w - 412, h - 212), 68.0, OR, contexte])
 	return l
-func onglets() -> Array: var w := size.x; return [["humeurs", Rect2(w - 660, 22, 200, 56), "Expressions"], ["gestes", Rect2(w - 448, 22, 200, 56), "Gestes"], ["portrait", Rect2(w - 236, 22, 200, 56), "Voir son visage"]]
+func onglets() -> Array: var w := size.x; return [["heros", Rect2(w - 872, 22, 200, 56), "Jouer Suzu" if heros == "astre" else "Jouer Astre"], ["humeurs", Rect2(w - 660, 22, 200, 56), "Expressions"], ["gestes", Rect2(w - 448, 22, 200, 56), "Gestes"], ["portrait", Rect2(w - 236, 22, 200, 56), "Voir son visage"]]
 func cases() -> Array:
 	var l: Array = HUMEURS if feuille == "humeurs" else (GESTES if feuille == "gestes" else []); var a := []; var x0 := size.x - 660
-	for i in l.size(): a.append([l[i][0], Rect2(x0 + (i % 3) * 210, 92 + (i / 3) * 64, 200, 56), l[i][1]])
+	for i in l.size(): a.append([l[i][0], Rect2(x0 + (i % 3) * 210, 92 + (i / 3) * 64, 200, 56), "Décidé" if l[i][0] == "determination" and heros == "astre" else l[i][1]])
 	return a
 
 func _input(e: InputEvent) -> void:
@@ -51,8 +53,8 @@ func _pose(i: int, p: Vector2) -> void:
 		if p.distance_to(r[1]) < r[2] + 8: doigts[i] = r[0]; if r[0] == "courir": courir = not courir
 		if doigts.get(i, "") == r[0]: appui.emit(r[0]); return
 	for o: Array in onglets():
-		if o[1].has_point(p): doigts[i] = o[0]; if o[0] == "portrait": appui.emit("portrait")
-		if doigts.get(i, "") == o[0]: feuille = "" if feuille == o[0] or o[0] == "portrait" else o[0]; return
+		if o[1].has_point(p): doigts[i] = o[0]; if o[0] in ["portrait", "heros"]: appui.emit(o[0])
+		if doigts.get(i, "") == o[0]: feuille = "" if feuille == o[0] or o[0] in ["portrait", "heros"] else o[0]; return
 	for c: Array in cases():
 		if c[1].grow(4).has_point(p): doigts[i] = "case"; choisi = c[0]; appui.emit(("humeur:" if feuille == "humeurs" else "geste:") + c[0]); return
 	# The whole left side is the stick: it comes to where the thumb lands. The rest turns the view, with one finger only.
@@ -75,6 +77,6 @@ func _draw() -> void:
 	for o: Array in onglets(): _case(o[1], o[2], feuille == o[0])
 	for c: Array in cases(): _case(c[1], c[2], choisi == c[0])
 	if astuce > 0.0:
-		var a := clampf(astuce, 0.0, 1.0); draw_style_box(_boite(Color(SARCELLE, 0.86 * a)), Rect2(size.x / 2 - 330, size.y - 74, 420, 50)); _mot("Glisse à droite pour tourner la vue", Vector2(size.x / 2 - 120, size.y - 49), 410, 21, Color(CREME, a))
+		var a := clampf(astuce, 0.0, 1.0); draw_style_box(_boite(Color(SARCELLE, 0.86 * a)), Rect2(size.x / 2 - 400, size.y - 74, 420, 50)); _mot("Glisse à droite pour tourner la vue", Vector2(size.x / 2 - 190, size.y - 49), 410, 21, Color(CREME, a))
 func _boite(c: Color) -> StyleBoxFlat: var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(16); s.set_border_width_all(2); s.border_color = Color(CREME, 0.7 * c.a); return s
 func _case(r: Rect2, t: String, oui: bool) -> void: draw_style_box(_boite(OR if oui else Color(SARCELLE, 0.88)), r); _mot(t, r.get_center(), r.size.x - 16, 21, Color("2a1512") if oui else CREME)

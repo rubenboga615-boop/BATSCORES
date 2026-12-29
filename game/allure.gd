@@ -4,6 +4,7 @@ class_name Allure extends Node
 
 # clip, metres a second, seconds for two steps
 const PAS := [["Stroll", 1.13, 1.208], ["Walk", 1.72, 0.90], ["Trot", 2.82, 0.783], ["Jog", 3.89, 0.667], ["Run", 4.04, 0.683]]
+var taille := 1.0; const JAMBE := 0.78575649857521 # longer legs, longer steps
 var corps: Node3D; var arbre: AnimationTree
 ## True or false if the game knows whether she stands on the ground; null: she feels for it herself.
 var au_sol: Variant = null
@@ -14,6 +15,7 @@ var phase := 0.0; var etat := "sol"; var chute := 0.0; var choc := 0.0; var depu
 var avant := Transform3D(); var pret := false
 
 func monter(sur: Node3D, anim: AnimationPlayer) -> void:
+	var k: Skeleton3D = sur.os; taille = (k.get_bone_rest(k.find_bone("calf_l")).origin.length() + k.get_bone_rest(k.find_bone("foot_l")).origin.length()) / JAMBE
 	corps = sur; var b := AnimationNodeBlendTree.new(); var pas := AnimationNodeBlendSpace1D.new(); pas.min_space = 0; pas.max_space = PAS.size() - 1; pas.snap = 0.001
 	for i in PAS.size():
 		var t := AnimationNodeBlendTree.new(); var a := AnimationNodeAnimation.new(); a.animation = PAS[i][0]
@@ -88,8 +90,8 @@ func _process(dt: float) -> void:
 	elif etat == "reception" and (depuis > 1.0 or s > 0.5): _mode("sol", 0.25)
 	# Which two paces lie either side of her speed, and how long their steps are.
 	var i := 0
-	while i < PAS.size() - 2 and s > PAS[i + 1][1]: i += 1
-	var f := clampf((s - PAS[i][1]) / (PAS[i + 1][1] - PAS[i][1]), 0.0, 1.0); var long: float = lerpf(PAS[i][1] * PAS[i][2], PAS[i + 1][1] * PAS[i + 1][2], f)
+	while i < PAS.size() - 2 and s / taille > PAS[i + 1][1]: i += 1
+	var f := clampf((s / taille - PAS[i][1]) / (PAS[i + 1][1] - PAS[i][1]), 0.0, 1.0); var long: float = taille * lerpf(PAS[i][1] * PAS[i][2], PAS[i + 1][1] * PAS[i + 1][2], f)
 	var voulu := smoothstep(0.06, 0.62, s)
 	if marche < 0.02 and voulu > 0.02: phase = 0.02  # she sets off with the foot that is free
 	marche = lerpf(marche, voulu, 1.0 - exp(-dt * 14.0))

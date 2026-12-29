@@ -7,10 +7,19 @@ var etat := "libre"; var t := 0.0; var banc: Node3D; var frappe := 0; var touche
 func _ready() -> void:
 	terrain = Terrain.new(); add_child(terrain)
 	corps = CharacterBody3D.new(); var f := CollisionShape3D.new(); f.shape = CapsuleShape3D.new(); f.shape.radius = 0.2; f.shape.height = 1.62; f.position.y = 0.81; corps.add_child(f); corps.floor_max_angle = 0.95; corps.collision_mask = 1 | 8; corps.collision_layer = 16
-	suzu = Personnage.new(); suzu.fichier = load("res://suzu.glb"); suzu.vivante = true; corps.add_child(suzu); pilote = Pilote.new(); corps.add_child(pilote); corps.position = terrain.v(terrain.donnees.depart); add_child(corps); suzu.allure.masque = 1 | 2 | 4
+	incarner("astre"); pilote = Pilote.new(); corps.add_child(pilote); corps.position = terrain.v(terrain.donnees.depart); add_child(corps); suzu.allure.masque = MASQUE
 	cam = Camera3D.new(); cam.near = 0.06; cam.far = 160.0; cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(cam); vise = corps.position + Vector3(0, 1.3, 0); Vent.souffle = Vector3(0.7, 0, 0.35)
-	var c := CanvasLayer.new(); add_child(c); ui = Interface.new(); c.add_child(ui); ui.appui.connect(appui)
+	var c := CanvasLayer.new(); add_child(c); ui = Interface.new(); c.add_child(ui); ui.heros = heros; ui.appui.connect(appui)
 
+## Who is played: `suzu` or `astre`. The one before goes, the other stands in the same place.
+const MASQUE := 1 | 2 | 4
+var heros := ""; var armes := false; var enchaine := 0
+func incarner(nom: String) -> void:
+	if heros == nom: return
+	if suzu: suzu.visible = false; suzu.queue_free()
+	heros = nom; var f := "res://%s.glb" % nom; armes = false; enchaine = 0; humeur = ""
+	suzu = Personnage.new(); suzu.fichier = load(f); suzu.vivante = true; corps.add_child(suzu)
+	if ui: suzu.allure.masque = MASQUE; ui.heros = nom; ui.queue_redraw()
 func montrer(nom: String, secondes: float) -> void: humeur = nom; humeur_t = secondes; suzu.visage.exprimer(nom)
 func devant() -> Vector3: return corps.global_basis.z
 func rayon(a: Vector3, b: Vector3, masque := 3) -> Dictionary: var q := PhysicsRayQueryParameters3D.create(a, b, masque); q.exclude = [corps.get_rid()]; return get_world_3d().direct_space_state.intersect_ray(q)
@@ -39,6 +48,10 @@ func porte_proche() -> Dictionary:
 
 func appui(q: String) -> void:
 	if q.begins_with("humeur:"): montrer(q.substr(7), 1e9 if q != "humeur:neutre" else 0.0); return
+	if q == "heros":
+		if etat in ["libre", "geste", "danse"] and corps.is_on_floor(): portrait = false; etat = "libre"; incarner("suzu" if heros == "astre" else "astre"); suzu.visage.regarder(null)
+		return
+	if q == "armes": armes = not armes; ui.armes = armes; ui.queue_redraw(); montrer("determination", 1.6); return
 	if q == "portrait": portrait = not portrait; if portrait: lacet = atan2(devant().x, devant().z); tangage = -0.02; suzu.visage.regarder(cam)
 	if q == "portrait":
 		if not portrait: lacet = atan2(-devant().x, -devant().z); tangage = -0.16; suzu.visage.regarder(null)
@@ -53,6 +66,9 @@ func appui(q: String) -> void:
 			var r := rebord()
 			if r: grimper(r)
 			else: etat = "libre"; suzu.allure.fin_geste(0.1); pilote.sauter()
+		"coup" when heros == "astre":
+			# Cut after cut: right, left, then both.
+			armes = true; ui.armes = true; ui.queue_redraw(); enchaine = enchaine % 3 + 1 if t < 1.4 or etat == "geste" else 1; geste("Slash_%d" % enchaine, 0.06, 0.2, 1.15); montrer("determination", 1.8)
 		"coup": frappe = 1 - frappe; geste(["Punch_Left", "Punch_Right"][frappe], 0.10, 0.25, 1.2); montrer("determination", 1.6)
 		"pied": geste("Kick", 0.12, 0.28, 1.25); montrer("determination", 1.3)
 		"esquive": geste("Dash", 0.05, 0.25); etat = "esquive"; var v := voulu(); if v.length() > 0.2: corps.rotation.y = atan2(v.x, v.z)
@@ -78,6 +94,7 @@ func asseoir() -> void:
 ## The seat of the bench as she has it under her: height, front edge, back rest.
 func siege(oui: bool) -> void:
 	for e in suzu.vent.etoffes: e.set("siege", Vector3(0.50, 0.14, -0.30) if oui else Vector3.ZERO)
+	Balance.siege(suzu.os, Vector3(0.50, 0.14, -0.30) if oui else Vector3.ZERO)
 func lever() -> void:
 	if t < 1.6: return
 	etat = "se_leve"; t = 0.0; suzu.allure.geste("Sit_Up", 0.15, 0.2)
@@ -95,6 +112,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		KEY_G: appui("pied")
 		KEY_R: appui("esquive")
 		KEY_E: appui("action")
+		KEY_C: appui("heros")
+		KEY_T when heros == "astre": appui("armes")
 		KEY_V: appui("portrait")
 		KEY_SHIFT: ui.courir = not ui.courir; ui.queue_redraw()
 
@@ -104,7 +123,7 @@ func _physics_process(dt: float) -> void:
 		"libre", "geste", "danse":
 			if etat == "danse" and m != Vector3.ZERO: etat = "libre"; al.fin_geste(0.25); montrer("sourire", 1.5)
 			if etat == "geste":
-				if not touche and t > {"Kick": 0.54, "Punch_Left": 0.33, "Punch_Right": 0.35}.get(clips.nom, 0.21): touche = true; impact()
+				if not touche and t > {"Kick": 0.54, "Slash_1": 0.25, "Slash_2": 0.25, "Slash_3": 0.27, "Punch_Left": 0.33, "Punch_Right": 0.35}.get(clips.nom, 0.21): touche = true; impact()
 				if t > clips.long - 0.2 or (m != Vector3.ZERO and t > clips.long * 0.6): etat = "libre"; al.fin_geste(0.25)
 			pilote.vers = m if etat == "libre" else Vector3.ZERO
 			var f := m.length(); pilote.allure = (5.0 if ui.courir else 3.4) if f > 0.72 else 1.6 / maxf(f, 0.35) * (0.55 + 0.6 * f)
@@ -141,18 +160,19 @@ func _physics_process(dt: float) -> void:
 			if t > 1.02: porter(false); siege(false); etat = "libre"
 	if corps.velocity.y < -8.5 and humeur != "surprise": montrer("surprise", 1.2)
 	humeur_t -= dt; if humeur_t < 0.0 and humeur != "neutre": montrer("neutre", 1e9); ui.choisi = ""
+	if suzu.epees: suzu.epees.tirees = armes and (etat in ["libre", "approche"] or etat == "geste" and (clips.nom == "Kick" or clips.nom.begins_with("Slash"))) and (not ui.courir or corps.velocity.length() < 3.8) and pousse <= 0.0
 	parle -= dt; suzu.visage.parle = parle > 0.0
 	if Engine.get_physics_frames() % 6 == 0:
 		ui.contexte = "Se lever" if etat == "assise" else ("" if etat != "libre" else ("S'asseoir" if banc_proche() else (("Fermer" if porte_proche().ouverte else "Ouvrir") if porte_proche() else ""))); ui.saut_dit = "Grimper" if etat == "libre" and corps.is_on_floor() and rebord() else "Sauter"
 
 func impact() -> void:
 	if clips.has("porte"): clips.porte.ouverte = not clips.porte.ouverte; clips.erase("porte"); return
-	if clips.nom not in ["Kick", "Punch_Left", "Punch_Right"]: return
-	var d := devant(); var p := corps.global_position; var c := p + d * 0.6; var s: Vector3 = terrain.sac.global_position
-	if Vector2(s.x - c.x, s.z - c.z).length() < 0.65: terrain.frapper_sac(d * (1.25 if clips.nom == "Kick" else 1.0))
+	if clips.nom not in ["Kick", "Punch_Left", "Punch_Right", "Slash_1", "Slash_2", "Slash_3"]: return
+	var d := devant(); var p := corps.global_position; var lame: bool = clips.nom.begins_with("Slash"); var c := p + d * (1.0 if lame else 0.6); var s: Vector3 = terrain.sac.global_position
+	if Vector2(s.x - c.x, s.z - c.z).length() < (1.0 if lame else 0.65): terrain.frapper_sac(d * (1.25 if clips.nom == "Kick" else 1.0))
 	var b := terrain.ballon; if clips.nom == "Kick" and Vector2(b.global_position.x - c.x, b.global_position.z - c.z).length() < 0.75 and absf(b.global_position.y - p.y) < 0.9: b.linear_velocity = d * 9.0 + Vector3(0, 3.4, 0); b.angular_velocity = Vector3(d.z, 0, -d.x) * 12.0; montrer("joie", 2.0)
 	for q in terrain.caisses:
-		if q.global_position.distance_to(c + Vector3(0, 0.5, 0)) < 0.9: q.apply_central_impulse((d + Vector3(0, 0.25, 0)) * q.mass * 2.2)
+		if q.global_position.distance_to(c + Vector3(0, 0.5, 0)) < (1.2 if lame else 0.9): q.apply_central_impulse((d + Vector3(0, 0.25, 0)) * q.mass * 2.2)
 
 ## The view. A swipe is spread over a few pictures, because fingers are not read as often as pictures are drawn; slow swipes aim, quick ones turn far.
 func _process(dt: float) -> void:
@@ -167,7 +187,7 @@ func _process(dt: float) -> void:
 	# Only when the view has been let go for a while does it come round behind her as she runs, and it sets off gently.
 	if immobile > 2.0 and s > 1.0 and not portrait and etat == "libre":
 		var ecart := wrapf(atan2(-v.x, -v.z) - lacet, -PI, PI); var doux := smoothstep(2.0, 3.5, immobile); lacet += clampf(ecart, -1.0, 1.0) * dt * 0.6 * doux * absf(sin(ecart)); tangage = lerpf(tangage, -0.16, 1.0 - exp(-dt * 0.35 * doux))
-	var tete := suzu.os.global_transform * suzu.os.get_bone_global_pose(suzu.os.find_bone("Head")).origin; var but := tete + Vector3(0, 0.03, 0) if portrait else p + Vector3(0, 0.95 if etat == "assise" else 1.28, 0)
+	var tete := suzu.os.global_transform * suzu.os.get_bone_global_pose(suzu.os.find_bone("Head")).origin; var but := tete + Vector3(0, 0.03, 0) if portrait else p + Vector3(0, (0.95 if etat == "assise" else 1.28) * (1.09 if heros == "astre" else 1.0), 0)
 	# Close on her heels over the ground, or she would slide across the picture when the view turns; softer up and down, for steps and jumps.
 	var suit := 1.0 - exp(-dt * (14.0 if portrait else 22.0)); vise = Vector3(lerpf(vise.x, but.x, suit), lerpf(vise.y, but.y, 1.0 - exp(-dt * (14.0 if portrait else 9.0))), lerpf(vise.z, but.z, suit))
 	# Seen from below there is less room behind her: it comes nearer by itself before the ground is met.
