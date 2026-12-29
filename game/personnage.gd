@@ -3,6 +3,7 @@ class_name Personnage extends Node3D
 ##   var suzu := Personnage.new(); suzu.fichier = preload("res://suzu.glb"); add_child(suzu); suzu.jouer("Run")
 @export var fichier: PackedScene
 @export var contour := true
+const UNE_FOIS := ["Jump_Start", "Jump_Land", "Idle_Look", "Dash", "Sit_Down", "Sit_Up", "Climb_High", "Climb_Low", "Punch_Left", "Punch_Right", "Kick", "Wave", "Bow", "Cheer", "Reach"]
 var anim: AnimationPlayer; var os: Skeleton3D; var vent: Vent; var visage: Visage; var allure: Allure; var corps_vif: Corps; var jupe: Jupe
 ## True: she walks, runs, stops, turns, jumps and lands by how the game moves her. False: she plays what `jouer` says.
 @export var vivante := false
@@ -11,7 +12,7 @@ static var _manga: Shader = preload("manga.gdshader"); static var _trait: Shader
 func _ready() -> void:
 	var corps := fichier.instantiate(); add_child(corps)
 	anim = corps.find_child("AnimationPlayer", true, false); os = corps.find_children("*", "Skeleton3D", true, false)[0]
-	for a in anim.get_animation_list(): anim.get_animation(a).loop_mode = Animation.LOOP_NONE if a in ["Jump_Start", "Jump_Land", "Idle_Look"] else Animation.LOOP_LINEAR
+	for a in anim.get_animation_list(): anim.get_animation(a).loop_mode = Animation.LOOP_NONE if a in UNE_FOIS else Animation.LOOP_LINEAR
 	anim.playback_default_blend_time = 0.2
 	if vivante:
 		allure = Allure.new(); add_child(allure); allure.monter(self, anim); corps_vif = Corps.new(); corps_vif.allure = allure; os.add_child(corps_vif)

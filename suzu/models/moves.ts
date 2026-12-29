@@ -245,5 +245,85 @@ export async function pilotClips(rig: Rig): Promise<AnimationClip[]> {
     clips.push(await her.clip("Idle_Look", 3.20, 60, false, ALL, keyed([
         { t: 0, ...calm }, { ...calm, t: 0.50, chest: [-2, 24, 0], head: [1, 62, 3], pelvis: [-1, 9, 3] }, { ...calm, t: 2.10, chest: [-3, 26, 0], head: [0, 66, 5], pelvis: [-1, 10, 3] }, { t: 2.90, ...calm }, { t: 3.20, ...calm },
     ]), true));
+
+    /* ---------- what a place invites her to ---------- */
+    // Written for the game: a bench to sit on, blocks to climb, a crate to push, a beam to balance on, a ball, a bag to hit, people to greet.
+    const H = (p: number[], f: number[], palm: number[], e: number[], c: number): Hand => hand(p, f, palm, e, c), both = (h: Hand): { left: Hand; right: Hand } => ({ left: h, right: mirror(h) });
+    const SEATED: Foot[] = [{ p: [0.085, ANKLE, 0.385], heel: 0, out: 5, toes: 0 }, { p: [-0.080, ANKLE, 0.345], heel: 0, out: 8, toes: 0 }];
+    const lap = H([0.135, 0.655, 0.235], [-0.45, -0.25, 0.85], [0.05, -1, -0.15], [0.7, -0.1, -0.7], 0.16);
+    const seat: Key = { t: 0, chest: [2, 0, 0], head: [2, 0, 0], ...both(lap), hips: [0, -0.318, -0.020], pelvis: [-4, 0, 0], feet: SEATED };
+    const reachBack = H([0.300, 0.760, -0.050], [0.25, -0.9, -0.25], [-0.5, -0.4, -0.75], [0.4, 0.3, -0.9], 0.15);
+    const lowering: Key = { t: 0, chest: [26, 0, 0], head: [-6, 0, 0], ...both(reachBack), hips: [0, -0.185, 0.045], pelvis: [16, 0, 0], feet: SEATED };
+    // Her feet stay; so standing before the bench she stands where her feet will be: the game puts her there.
+    const before = STAND.map((f: Foot, i: number): Foot => ({ ...f, p: [f.p[0], f.p[1], SEATED[i].p[2]] })), up_: Key = { t: 0, ...calm, hips: [still.hips[0], still.hips[1], still.hips[2] + 0.365], feet: before };
+    clips.push(await her.clip("Sit_Down", 1.10, 60, false, ALL, keyed([up_, { ...lowering, t: 0.50, hips: [0, -0.150, 0.215] }, { ...lowering, t: 0.74, hips: [0, -0.270, 0.050] }, { ...seat, t: 0.90, hips: [0, -0.326, -0.018], chest: [7, 0, 0] }, { ...seat, t: 1.10 }])));
+    clips.push(await her.clip("Sit_Loop", 6, 30, true, ALL, (t: number): Body => {
+        const k = t / 6, a = wave(k), b = wave(k * 2 + 0.1), swing = Math.max(0, wave(k * 2)) * 0.012;
+        return { ...seat, chest: [2 - 1.2 * b, 3 * a, 1.2 * a], head: [1 + b, 14 * wave(k + 0.08), 3 * a], left: { ...lap, p: [lap.p[0], lap.p[1] + 0.003 * b, lap.p[2]] }, right: mirror({ ...lap, p: [lap.p[0], lap.p[1] + 0.003 * b, lap.p[2] + 0.004 * a] }), feet: [{ ...SEATED[0], toes: swing * 900 }, SEATED[1]] };
+    }));
+    clips.push(await her.clip("Sit_Up", 1.00, 60, false, ALL, keyed([{ ...seat, t: 0 }, { ...lowering, t: 0.34, chest: [30, 0, 0], hips: [0, -0.270, 0.090] }, { ...lowering, t: 0.58, chest: [18, 0, 0], hips: [0, -0.110, 0.290], ...both(back) }, { ...up_, t: 0.90 }, { ...up_, t: 1.00 }])));
+
+    // Climbing. Places are in the world, from where she stood; `up` and `on` say where the game has carried her by then (see Geste.MONTEES in game/geste.gd).
+    type Rise = { t: number; up: number; on: number; key: Omit<Key, "t" | "feet" | "left" | "right">; hands: number[][]; curl: number; feet: Foot[] };
+    const climb = (rows: Rise[]): Key[] => rows.map((r: Rise): Key => {
+        const h = (p: number[], side: number): Hand => { const at = [side * p[0], p[1] - r.up, p[2] - r.on], g = p[3]; return side > 0 ? H(at, g ? [-0.15, 0.10, 1] : [0.2, -0.9, 0.25], g ? [0, -1, 0.1] : [-0.9, -0.3, -0.1], [0.8, 0.15, -0.6], r.curl) : mirror(H([-at[0], at[1], at[2]], g ? [-0.15, 0.10, 1] : [0.2, -0.9, 0.25], g ? [0, -1, 0.1] : [-0.9, -0.3, -0.1], [0.8, 0.15, -0.6], r.curl)); };
+        return { t: r.t, ...r.key, left: h(r.hands[0], 1), right: h(r.hands[1], -1), feet: r.feet.map((f: Foot): Foot => ({ ...f, p: [f.p[0], f.p[1] - r.up, f.p[2] - r.on] })) };
+    });
+    const sole_ = (x: number, y: number, z: number, heel = 0): Foot => ({ p: [x, y + (heel ? ankleOf(BALL, 0, heel)[0] : ANKLE), z], heel, out: x > 0 ? 6 : 10, toes: 0 });
+    const still_ = { chest: still.chest, head: still.head, hips: still.hips, pelvis: still.pelvis };
+    const HIGH = 1.0, LEDGE = 0.36;
+    clips.push(await her.clip("Climb_High", 1.45, 60, false, ALL, keyed([{ t: 0, ...calm }, ...climb([
+        { t: 0.20, up: 0, on: 0, curl: 0.10, hands: [[0.200, 1.120, 0.300, 1], [0.200, 1.140, 0.300, 1]], key: { chest: [14, 0, 0], head: [-4, 0, 0], hips: [0, -0.130, -0.020], pelvis: [8, 0, 0] }, feet: STAND },
+        { t: 0.42, up: 0.20, on: 0.04, curl: 0.06, hands: [[0.210, HIGH + 0.02, LEDGE + 0.06, 1], [0.210, HIGH + 0.02, LEDGE + 0.06, 1]], key: { chest: [20, 0, 0], head: [-8, 0, 0], hips: [0, -0.020, -0.030], pelvis: [10, 0, 0] }, feet: [sole_(0.08, 0.16, -0.08, 45), sole_(-0.08, 0.12, -0.12, 50)] },
+        { t: 0.66, up: 0.56, on: 0.12, curl: 0.05, hands: [[0.215, HIGH + 0.02, LEDGE + 0.08, 1], [0.215, HIGH + 0.02, LEDGE + 0.08, 1]], key: { chest: [40, -4, 0], head: [-14, 0, 0], hips: [0, -0.030, -0.080], pelvis: [22, 0, 2] }, feet: [sole_(0.09, 0.40, -0.12, 50), sole_(-0.13, 0.82, 0.22, 25)] },
+        { t: 0.86, up: 0.80, on: 0.26, curl: 0.05, hands: [[0.210, HIGH + 0.02, LEDGE + 0.12, 1], [0.230, HIGH + 0.04, LEDGE + 0.10, 1]], key: { chest: [44, -5, 0], head: [-16, 0, 0], hips: [0.010, -0.110, -0.060], pelvis: [26, 0, 0] }, feet: [sole_(0.09, 0.62, -0.02, 48), sole_(-0.12, HIGH, LEDGE + 0.10)] },
+        { t: 1.06, up: 0.98, on: 0.44, curl: 0.16, hands: [[0.300, HIGH + 0.66, LEDGE + 0.22, 0], [0.280, HIGH + 0.62, LEDGE + 0.36, 0]], key: { chest: [30, 0, 0], head: [-6, 0, 0], hips: [-0.020, -0.200, 0.010], pelvis: [18, 0, 0] }, feet: [sole_(0.09, HIGH + 0.06, LEDGE + 0.02, 30), sole_(-0.11, HIGH, LEDGE + 0.13)] },
+    ]), { ...calm, t: 1.26, chest: [8, 0, 0], hips: [0, -0.050, 0.010], pelvis: [4, 0, 0], left: back, right: mirror(back) }, { t: 1.45, ...calm }])));
+    const LOW = 0.55;
+    clips.push(await her.clip("Climb_Low", 0.95, 60, false, ALL, keyed([{ t: 0, ...calm }, ...climb([
+        { t: 0.18, up: 0, on: 0.02, curl: 0.12, hands: [[0.220, 0.800, 0.260, 1], [0.300, 0.900, -0.060, 0]], key: { chest: [20, -6, 0], head: [-4, 0, 0], hips: [0, -0.110, 0.010], pelvis: [12, 0, 0] }, feet: STAND },
+        { t: 0.36, up: 0.12, on: 0.14, curl: 0.06, hands: [[0.220, LOW + 0.02, LEDGE + 0.10, 1], [0.330, 1.000, -0.020, 0]], key: { chest: [36, -12, 0], head: [-12, 6, 0], hips: [0.010, -0.080, 0.020], pelvis: [20, -6, 0] }, feet: [sole_(0.085, 0.02, -0.050, 38), sole_(-0.10, LOW + 0.05, LEDGE + 0.06)] },
+        { t: 0.54, up: 0.40, on: 0.34, curl: 0.10, hands: [[0.230, LOW + 0.05, LEDGE + 0.14, 1], [0.340, LOW + 0.72, 0.300, 0]], key: { chest: [34, -8, 0], head: [-10, 4, 0], hips: [-0.010, -0.130, 0.020], pelvis: [18, -3, 0] }, feet: [sole_(0.085, 0.34, 0.080, 48), sole_(-0.10, LOW, LEDGE + 0.13)] },
+        { t: 0.70, up: 0.55, on: 0.48, curl: 0.18, hands: [[0.290, LOW + 0.86, 0.540, 0], [0.300, LOW + 0.88, 0.440, 0]], key: { chest: [14, 0, 0], head: [-2, 0, 0], hips: [-0.010, -0.060, 0.005], pelvis: [8, 0, 0] }, feet: [sole_(0.085, LOW + 0.05, 0.420, 18), sole_(-0.095, LOW, 0.500)] },
+    ]), { t: 0.95, ...calm }])));
+
+    // Her slow walk once more, with her hands on a crate, and with her arms out on a beam, one foot before the other.
+    const slow = GAITS[0], walk = poses(slow).at;
+    const palms = H([0.170, 0.690, 0.455], [0.05, 0.80, 0.45], [0, -0.1, 1], [0.85, -0.5, -0.2], 0.05);
+    clips.push(await her.clip("Push_Loop", slow.cycle, Math.round(slow.cycle * 60) / slow.cycle, true, ALL, (t: number): Body => { const b = walk(t); return { ...b, hips: [b.hips[0], b.hips[1] - 0.095, b.hips[2] - 0.075], pelvis: [b.pelvis[0] + 20, b.pelvis[1] * 0.6, b.pelvis[2]], chest: [40, b.chest[1] * 0.4, 0], head: [-14, 0, 0], ...both(palms) }; }));
+    clips.push(await her.clip("Balance_Loop", slow.cycle, Math.round(slow.cycle * 60) / slow.cycle, true, ALL, (t: number): Body => {
+        const b = walk(t), k = t / slow.cycle, a = wave(k), wing_ = (s: number): Hand => H([0.560, 1.330 + 0.045 * a * s, 0.030], [1, 0.05 + 0.10 * a * s, 0.10], [0, -1, 0.1], [0, -0.3, -1], 0.10);
+        return { ...b, waist: undefined, chest: [3, b.chest[1] * 0.4, 3.5 * a], head: [12, 0, -2.5 * a], pelvis: [b.pelvis[0], b.pelvis[1] * 0.7, b.pelvis[2]], left: wing_(1), right: mirror(wing_(-1)), feet: b.feet.map((f: Foot, i: number): Foot => ({ ...f, p: [(i ? -1 : 1) * 0.026, f.p[1], f.p[2]], out: 2 })) };
+    }));
+
+    // Two punches and a kick, for the bag; the kick is for the ball too.
+    const guardL = H([0.110, 1.300, 0.250], [-0.35, 0.75, 0.40], [-0.8, 0.1, -0.5], [0.55, -0.85, 0.1], 0.95), guardR = mirror(H([0.120, 1.270, 0.190], [-0.35, 0.80, 0.35], [-0.8, 0.1, -0.5], [0.6, -0.8, 0], 0.95));
+    const BOX: Foot[] = [onBall(0.090, 0.200, 0, 6), onBall(-0.110, -0.130, 14, 30)], box: Key = { t: 0, chest: [8, -16, 0], head: [-2, 6, 0], left: guardL, right: guardR, hips: [0, -0.070, 0.020], pelvis: [4, -12, 0], feet: BOX };
+    const jab = H([0.040, 1.340, 0.560], [-0.05, 0.02, 1], [-0.2, -1, 0], [0.7, -0.7, 0], 0.98), cross = mirror(H([-0.010, 1.330, 0.580], [0.05, 0.02, 1], [-0.2, -1, 0], [0.7, -0.7, 0], 0.98));
+    clips.push(await her.clip("Punch_Left", 0.75, 60, false, ALL, keyed([{ t: 0, ...calm }, { ...box, t: 0.12, chest: [8, -2, 0], feet: moving(STAND, BOX, [0.9, 0.7], [0.01, 0]) }, { ...box, t: 0.21, left: jab, chest: [10, -40, 0], pelvis: [5, -24, 0], hips: [0, -0.085, 0.070] }, { ...box, t: 0.27, left: jab, chest: [10, -41, 0], pelvis: [5, -24, 0], hips: [0, -0.085, 0.070] }, { ...box, t: 0.45 }, { t: 0.75, ...calm }]), true));
+    clips.push(await her.clip("Punch_Right", 0.80, 60, false, ALL, keyed([{ t: 0, ...calm }, { ...box, t: 0.12, chest: [8, -30, 0], feet: moving(STAND, BOX, [0.9, 0.8], [0.01, 0]) }, { ...box, t: 0.24, right: cross, chest: [12, 34, 0], pelvis: [6, 22, 0], hips: [0, -0.090, 0.090], feet: [BOX[0], onBall(-0.100, -0.100, 38, 6)] }, { ...box, t: 0.31, right: cross, chest: [12, 35, 0], pelvis: [6, 22, 0], hips: [0, -0.090, 0.090], feet: [BOX[0], onBall(-0.100, -0.100, 38, 6)] }, { ...box, t: 0.50 }, { t: 0.80, ...calm }]), true));
+    const PLANT = onBall(0.060, 0.060, 0, 14), armsKick = { left: H([0.360, 1.130, 0.200], [0.6, -0.2, 0.7], [-0.4, -0.9, 0], [0.5, -0.4, -0.7], 0.25), right: mirror(H([0.420, 1.080, -0.200], [0.7, -0.5, -0.5], [-0.4, -0.9, 0], [0.4, 0, -0.9], 0.25)) };
+    const swingLeg = (thigh: number, knee: number, point: number): Foot => air(-1, -0.030, thigh, knee, point, -4);
+    clips.push(await her.clip("Kick", 0.90, 60, false, ALL, keyed([{ t: 0, ...calm }, { t: 0.18, chest: [10, 14, 0], head: [6, 0, 0], ...armsKick, hips: [0.030, -0.030, 0.020], pelvis: [8, -10, 2], feet: [PLANT, swingLeg(-26, 72, 60)] }, { t: 0.32, chest: [2, -12, 0], head: [8, 0, 0], ...armsKick, hips: [0.036, -0.030, 0.050], pelvis: [-8, 10, 2], feet: [PLANT, swingLeg(42, 12, 44)] }, { t: 0.42, chest: [-2, -14, 0], head: [6, 0, 0], ...armsKick, hips: [0.036, -0.026, 0.040], pelvis: [-12, 12, 2], feet: [PLANT, swingLeg(62, 20, 36)] }, { t: 0.64, ...calm, feet: [PLANT, swingLeg(18, 40, 20)], hips: [0.030, -0.020, 0.010] }, { t: 0.90, ...calm }]), true));
+
+    // Greetings and moods.
+    const waved = (x: number): Hand => mirror(H([0.330 + 0.070 * x, 1.560, 0.120], [0.18 + 0.42 * x, 1, 0], [0, 0, 1], [0.55, -0.85, -0.1], 0.04)), hi = (t: number, x: number): Key => ({ ...calm, t, chest: [-2, 4, 3], head: [-1, -3, 6 + 2 * x], right: waved(x) });
+    clips.push(await her.clip("Wave", 2.20, 60, false, ALL, keyed([{ t: 0, ...calm }, hi(0.42, 0), hi(0.62, 1), hi(0.84, -0.6), hi(1.06, 1), hi(1.28, -0.6), hi(1.48, 0.9), hi(1.64, 0.2), { t: 2.05, ...calm }, { t: 2.20, ...calm }]), true));
+    const folded = H([0.050, 0.900, 0.165], [-0.55, -0.80, 0.10], [-0.15, -0.1, -1], [0.95, -0.1, -0.35], 0.04), TOGETHER: Foot[] = [{ p: [0.056, ANKLE, -0.012], heel: 0, out: 5, toes: 0 }, { p: [-0.056, ANKLE, -0.008], heel: 0, out: 5, toes: 0 }];
+    const bowed: Key = { t: 0, chest: [30, 0, 0], head: [10, 0, 0], ...both({ ...folded, p: [0.050, 0.740, 0.330] }), hips: [0, -0.008, -0.060], pelvis: [22, 0, 0], feet: TOGETHER };
+    clips.push(await her.clip("Bow", 2.30, 60, false, ALL, keyed([{ t: 0, ...calm }, { ...calm, t: 0.45, chest: [0, 0, 0], head: [0, 0, 0], ...both(folded), hips: [0, 0, 0], pelvis: [0, 0, 0], feet: TOGETHER }, { ...bowed, t: 0.95 }, { ...bowed, t: 1.30 }, { ...calm, t: 1.80, chest: [0, 0, 0], head: [-2, 0, 0], ...both(folded), hips: [0, 0, 0], pelvis: [0, 0, 0], feet: TOGETHER }, { t: 2.20, ...calm }, { t: 2.30, ...calm }]), true));
+    const fist = H([0.330, 1.700, 0.080], [-0.1, 1, 0.1], [-0.3, 0.1, 1], [0.8, -0.5, 0.2], 0.95), dip = H([0.250, 1.130, 0.170], [-0.2, 0.8, 0.5], [-0.7, 0.1, -0.6], [0.6, -0.8, -0.1], 0.95), leap = (y: number, a: number, b: number): Foot[] => [air(1, y, a, b, 30, 20), air(-1, y, a - 14, b + 24, 34, 24)];
+    const dipped: Key = { t: 0, chest: [14, 0, 0], head: [2, 0, 0], ...both(dip), hips: [0, -0.110, -0.010], pelvis: [8, 0, 0], feet: STAND };
+    clips.push(await her.clip("Cheer", 1.70, 60, false, ALL, keyed([{ t: 0, ...calm }, { ...dipped, t: 0.26 }, { t: 0.40, chest: [-6, 0, 0], head: [-8, 0, 0], ...both(fist), hips: [0, 0.050, 0], pelvis: [-3, 0, 0], feet: tiptoe(46, 0, 0) }, { t: 0.56, chest: [-9, 0, 3], head: [-10, 0, 4], ...both(fist), hips: [0, 0.200, 0], pelvis: [-5, 0, 0], feet: leap(0.200, 24, 74) }, { t: 0.72, chest: [-4, 0, 0], head: [-6, 0, 0], ...both(fist), hips: [0, 0.040, 0], pelvis: [-2, 0, 0], feet: tiptoe(40, 0, 0) }, { ...dipped, t: 0.86, chest: [10, 0, 0], ...both(fist), hips: [0, -0.090, 0] }, { ...calm, t: 1.12, ...both({ ...fist, p: [0.320, 1.640, 0.100] }), chest: [-3, 0, 0], head: [-4, 0, 5] }, { t: 1.60, ...calm }, { t: 1.70, ...calm }]), true));
+    // A fox's dance: hips from side to side, paws before her, two bars to the loop.
+    clips.push(await her.clip("Dance_Loop", 3.2, 60, true, ALL, (t: number): Body => {
+        const k = t / 3.2, side = wave(k * 2), beat = Math.abs(Math.sin(k * Math.PI * 8)), turn = wave(k), over_ = wave(k * 2 + 0.07);
+        const paw = (s: number): Hand => { const l = 0.5 + 0.5 * s * over_; return H([0.165 + 0.10 * (1 - l), mix(1.180, 1.470, l), mix(0.250, 0.200, l)], [-0.12, 0.92, 0.45 - 0.5 * l], [0.05, -0.35, 1], [0.8, -0.65, -0.1], 0.42); };
+        const lift = (s: number): Foot => { const l = Math.max(0, -s * side), f = onBall(s * 0.110, s > 0 ? 0.010 : 0.020, 34 * l, 10); return f; };
+        return { hips: [0.052 * side, -0.052 - 0.030 * beat, 0.004], pelvis: [2, 9 * side + 5 * turn, 6.0 * side], chest: [4, -6 * side + 4 * turn, -5.5 * side], head: [2, 5 * turn, 8 * over_], left: paw(1), right: mirror(paw(-1)), feet: [lift(1), lift(-1)] };
+    }));
+    // A hand goes out to a door.
+    const door = mirror(H([0.140, 1.080, 0.480], [0.05, 0.1, 1], [-1, -0.2, 0], [0.8, -0.6, -0.2], 0.30));
+    clips.push(await her.clip("Reach", 1.00, 60, false, ALL, keyed([{ t: 0, ...calm }, { ...calm, t: 0.32, chest: [6, 14, 0], head: [6, -4, 0], right: door, hips: [0, -0.010, 0.030] }, { ...calm, t: 0.50, chest: [9, 20, 0], head: [4, -4, 0], right: { ...door, p: [-0.140, 1.080, 0.545] }, hips: [0, -0.014, 0.045] }, { t: 0.90, ...calm }, { t: 1.00, ...calm }]), true));
     return clips;
 }

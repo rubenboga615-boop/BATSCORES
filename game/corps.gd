@@ -23,6 +23,11 @@ func _ready() -> void:
 		if p.creux >= 0: p.fond = k.get_bone_rest(p.creux).origin
 		pieds.append(p)
 
+## The game carries her: her feet go free, and find the ground afresh afterwards.
+func lacher(oui: bool) -> void:
+	pieds_au_sol = not oui
+	for p in pieds: p.pose = false; p.pas = -1.0; p.ecart = Vector3.ZERO; p.tour = 0.0; p.libre = 0.0; p.sol_y = get_skeleton().global_position.y
+
 func _tourner(k: Skeleton3D, os: int, q: Quaternion) -> void:
 	var g := k.get_bone_global_pose(os); k.set_bone_global_pose(os, Transform3D(Basis(q) * g.basis, g.origin))
 

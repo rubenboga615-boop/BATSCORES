@@ -15,6 +15,9 @@ import { Sculpt } from "./sculpt";
 import { shadeIn } from "./shade";
 import { buildTorso } from "./torso";
 
+/** What a place invites her to, beside walking. */
+const DEEDS = ["Dash", "Sit_Down", "Sit_Loop", "Sit_Up", "Climb_High", "Climb_Low", "Push_Loop", "Balance_Loop", "Punch_Left", "Punch_Right", "Kick", "Wave", "Bow", "Cheer", "Dance_Loop", "Reach"];
+
 declare const process: { env: Record<string, string | undefined> };
 
 /** Suzu, the fox who carries letters: her bones, the parts that hang on them, and her clips. */
@@ -38,7 +41,7 @@ export default async function bake(): Promise<s.ModelWithAnimations> {
     }
     rig.bones.get("Head")!.scale.setScalar(HEAD);
     root.name = "Suzu";
-    const names = ["Idle_Loop", ...GAITS.map((g) => g.name), "Jump_Start", "Jump_Loop", "Jump_Land", "Idle_Look"].filter((n) => !process.env.CLIPS || process.env.CLIPS.split(",").includes(n));
+    const names = ["Idle_Loop", ...GAITS.map((g) => g.name), "Jump_Start", "Jump_Loop", "Jump_Land", "Idle_Look", ...DEEDS].filter((n) => !process.env.CLIPS || process.env.CLIPS.split(",").includes(n));
     const animations = settle(root, (await pilotClips(rig)).filter((c: AnimationClip) => names.includes(c.name)));
     // The bake checks itself: no skin may stand out through the skirt.
     for (const [name, found] of Object.entries(pierced(root, animations, DOWN, ACROSS))) { console.log("skirt", name, found.points === 0 ? "clear" : `${found.points} points, ${found.worst} mm, ${found.where}`); }

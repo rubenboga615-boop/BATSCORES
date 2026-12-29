@@ -1,0 +1,4 @@
+#!/bin/bash
+# bash monter.sh <place: folder with terrain.json, maison.glb, tex/> <build folder>: puts the game together there. Godot 4.5.1.
+set -e; I=$(cd "$(dirname "$0")"; pwd); P=$1; B=$2; mkdir -p "$B/tex"
+cp "$I"/*.gd "$I"/*.gdshader "$I"/*.tscn "$I"/project.godot "$I"/export_presets.cfg "$I"/../game/*.gd "$I"/../game/*.gdshader "$I"/../web/dist/suzu.glb "$B/"; cp "$P/terrain.json" "$P/maison.glb" "$B/"; cp "$P"/tex/{bois,briques,herbe,metal,pierre,tissu}_diff.jpg "$B/tex/"

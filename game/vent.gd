@@ -12,7 +12,7 @@ static var souffle := Vector3.ZERO
 
 # stiff at the root and at the tip, damping, how much the air pushes, the furthest turn, how much of a start or stop it feels
 const GENRES := {
-	"skirt": [15.0, 10.0, 0.50, 3.2, 0.55, 0.35], "hair": [15.0, 11.0, 0.55, 2.6, 0.24, 0.30], "sleeve": [18.0, 12.0, 0.45, 3.4, 0.50, 0.30],
+	"skirt": [15.0, 10.0, 0.50, 3.2, 0.55, 0.35], "hair": [16.0, 12.0, 0.6, 2.4, 0.18, 0.22], "sleeve": [18.0, 12.0, 0.45, 3.4, 0.50, 0.30],
 	"bow": [26.0, 20.0, 0.35, 3.0, 0.35, 0.3], "bowtail": [16.0, 10.0, 0.40, 3.4, 0.70, 0.35], "cord": [18.0, 13.0, 0.35, 2.4, 0.60, 0.35], "tail": [10.0, 7.0, 0.45, 1.6, 0.30, 0.4], "ear": [32.0, 26.0, 0.45, 2.5, 0.16, 0.1] }
 class Brin:
 	var os: PackedInt32Array; var parent: int; var g: Array; var hors: PackedVector3Array; var x: PackedVector3Array; var v: PackedVector3Array; var phase: float; var tissu: Jupe

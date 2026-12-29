@@ -37,7 +37,11 @@ function meshOf(solid, crease) {
 }
 const pair = (p) => [(p.x ?? p[0]) * K, (p.y ?? p[1]) * K];
 /* profiles */
-export function poly(points, r = 0) { let c = new CrossSection([points.map(pair)], "NonZero"); if (c.area() < 0) { c = new CrossSection([points.map(pair).reverse()], "NonZero"); } if (r > 0) { c = c.offset(-r * K, "Miter", 4).offset(r * K, "Round", 2, 24); } return new Profile(c); }
+export function poly(points, r = 0) {
+    // Clipper drops an outline that runs the other way round, so its turn is worked out here.
+    const p = points.map(pair); let turn = 0; p.forEach((q, i) => { const n = p[(i + 1) % p.length]; turn += q[0] * n[1] - n[0] * q[1]; });
+    let c = new CrossSection([turn < 0 ? p.reverse() : p], "NonZero"); if (r > 0) { c = c.offset(-r * K, "Miter", 4).offset(r * K, "Round", 2, 24); } return new Profile(c);
+}
 export function rect(w, h, r = 0) { r = Math.min(r, w / 2.01, h / 2.01); return new Profile(r > 0 ? CrossSection.square([(w - 2 * r) * K, (h - 2 * r) * K], true).offset(r * K, "Round", 2, 24) : CrossSection.square([w * K, h * K], true)); }
 export function circle(d) { return new Profile(CrossSection.circle(d / 2 * K, round(d))); }
 export function ellipse(a, b) { return new Profile(CrossSection.circle(1, 28).scale([a / 2 * K, b / 2 * K])); }

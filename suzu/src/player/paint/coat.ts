@@ -36,7 +36,23 @@ vec3 decorate(vec3 base, float kind, out float drawn) {
             c *= mix(1.0, 0.70, cut(0.80 - t, wt) * reach);
             c *= mix(1.0, 0.25, cut(abs(t - 0.80) - 0.012, wt) * reach);
         }
-        if (sheet == 2.0) { c = mix(c, gold, cut(0.334 - v, w)); }
+        // Tailoring: a stitched line over the border, one under the band, the seam down the sleeve, and the soft folds at the elbow.
+        float n = sheet == 1.0 ? 150.0 : 60.0, dash = step(0.36, fract(a * n)) * clamp(1.6 - fwidth(a * n), 0.0, 1.0);
+        c = mix(c, base * 1.9 + 0.02, 0.75 * dash * cut(abs(v - 0.0245) - 0.0007, w));
+        if (sheet == 1.0) { c = mix(c, base * 1.9 + 0.02, 0.6 * dash * cut(abs(v - 0.262) - 0.0007, w)); }
+        if (sheet == 2.0) {
+            float wa = max(fwidth(a), 1.0e-5), along = step(0.36, fract(v * 210.0)) * clamp(1.6 - fwidth(v * 210.0), 0.0, 1.0), up = cut(0.024 - v, w);
+            if (wa > 0.2) { wa = 0.2; }
+            c *= mix(1.0, 0.42, up * cut(abs(a - 0.50) - 0.0022, wa));
+            c = mix(c, base * 1.9 + 0.02, 0.6 * up * along * cut(abs(a - 0.512) - 0.0016, wa));
+            for (float i = 0.0; i < 4.0; i += 1.0) {
+                float mid = 0.12 + 0.25 * i, d = a - mid, high = 0.196 + 0.020 * sin(i * 2.4) + 0.05 * d * (mod(i, 2.0) < 0.5 ? 1.0 : -1.0) + 1.1 * d * d, half_ = 0.0026 * max(0.0, 1.0 - d * d / 0.0072);
+                c *= mix(1.0, 0.66, cut(abs(v - high) - half_, w) * step(0.0001, half_));
+                float low = a - (0.06 + 0.25 * i) - 0.05 * (v - 0.1), wide = 0.010 * smoothstep(0.155, 0.07, v) * smoothstep(0.024, 0.04, v);
+                c *= mix(1.0, 0.76, cut(abs(low) - wide, wa) * step(0.0005, wide));
+            }
+            c = mix(c, gold, cut(0.334 - v, w));
+        }
         return c;
     }
     if (sheet == 3.0) {

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Terrain de Suzu</title>
+<meta name="claude:search" content="Jeu 3D jouable au doigt, en paysage : Suzu court, grimpe, s'assied, pousse, frappe, danse et change d'expression sur un terrain avec une maison.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#123534;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+#scene{position:fixed;top:0;left:0;width:100vw;height:100vh;height:100dvh}
+.debout #scene{width:100vh;width:100dvh;height:100vw;transform-origin:0 0;transform:translateX(100vw) rotate(90deg)}
+canvas{display:block;outline:none;touch-action:none}
+#attente{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#123534;color:#fff3e0;font:600 20px system-ui,sans-serif;text-align:center;padding:0 24px}
+#attente h1{font-size:34px;margin:0}#attente p{margin:0;font-weight:400;font-size:17px;max-width:34em;line-height:1.45}
+#barre{width:min(380px,70%);height:12px;border-radius:9px;background:#0b2423;overflow:hidden}#barre i{display:block;height:100%;width:0;background:#e8b04a}
+</style></head><body><div id="scene"><canvas id="canvas" tabindex="0"></canvas>
+<div id="attente"><h1>Terrain de Suzu</h1><div id="barre"><i></i></div><p id="mot">Chargement…</p></div></div>
+<script>
+const debout=()=>innerHeight>innerWidth,tourne=()=>document.documentElement.classList.toggle('debout',debout());tourne();addEventListener('resize',tourne);
+// The engine and the game travel packed; they are unpacked here, and the bar counts what has really arrived.
+const vrai=window.fetch.bind(window),PAQUETS={'index.wasm':['moteur.bin','application/wasm'],'index.pck':['jeu.bin','application/octet-stream']},TAILLES=/*TAILLES*/{};let recu=0;const total=Object.values(TAILLES).reduce((a,b)=>a+b,0);
+window.fetch=async(u,o)=>{const n=String(u.url||u).split('/').pop().split('?')[0],p=PAQUETS[n];if(!p)return vrai(u,o);const r=await vrai(p[0]);if(!r.ok)throw new Error(p[0]+' '+r.status);
+const compte=new TransformStream({transform(c,q){recu+=c.length;const f=Math.min(1,recu/total);document.querySelector('#barre i').style.width=f*100+'%';mot.textContent=f<1?`Chargement… ${Math.round(recu/1e6)} Mo sur ${Math.round(total/1e6)}`:'Mise en place du terrain…';q.enqueue(c)}});
+return new Response(r.body.pipeThrough(compte).pipeThrough(new DecompressionStream('gzip')),{headers:{'content-type':p[1]}})};
+const mot=document.getElementById('mot');function rate(e){mot.textContent="Le jeu n'a pas pu démarrer : "+(e&&e.message||e)}
+</script><script src="godot.js"></script><script>
+try{new Engine({args:[],canvasResizePolicy:2,executable:'index',mainPack:'index.pck',experimentalVK:false,focusCanvas:true,gdextensionLibs:[],serviceWorker:'',fileSizes:{}}).startGame().then(()=>document.getElementById('attente').remove(),rate)}catch(e){rate(e)}
+</script></body></html>

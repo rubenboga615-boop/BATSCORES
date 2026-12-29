@@ -78,3 +78,10 @@ pilote.sauter()
 
 ## Licences
 Méthode et code de base : [anime-pilot](https://github.com/andrewtdiz/anime-pilot), (c) 2026 Andrew DiZenzo, MIT (garder l'avis de licence). Aucun code de Clay Engine. Outils : three.js, Manifold (Apache 2.0), watlas/xatlas, meshoptimizer, glTF-Transform.
+
+## Le jeu : Suzu sur son terrain (`jeu/`)
+
+- `jeu/monter.sh <terrain> <dossier>` réunit le jeu : scripts de `jeu/` et `game/`, `web/dist/suzu.glb`, et le terrain (terrain.json, maison.glb, tex/), qui n'est pas dans ce dépôt.
+- `godot --headless --path <dossier> --import`, puis `--export-release Web <export>/index.html`, puis `python3 jeu/web.py <export> <site>` : page à jouer, toujours en paysage.
+- Gestes codés dans `suzu/models/moves.ts` ; `game/allure.gd` les joue par-dessus la marche (`geste`, `facon`), `game/geste.gd` donne le chemin du corps quand elle grimpe.
+- Piège : `poly` accepte maintenant les contours dans les deux sens ; avant, un contour horaire disparaissait (semelles vides).
