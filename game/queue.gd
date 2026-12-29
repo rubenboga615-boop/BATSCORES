@@ -14,7 +14,7 @@ const HUMEURS := {
 var os: PackedInt32Array; var bassin := -1; var repos: Array[Transform3D] = []; var bassin_repos: Transform3D
 var cote: PackedFloat32Array; var cote_v: PackedFloat32Array; var haut: PackedFloat32Array; var haut_v: PackedFloat32Array; var axe: PackedVector3Array
 ## Radians a joint aside when she sits, so that it lies along the seat and not through the back of it.
-const ASSISE := [0.75, 0.55, 0.25, 0.08, 0.0, -0.05]
+const ASSISE := [1.00, 0.70, 0.30, 0.08, 0.05, 0.0]
 var assise := 0.0
 var suivi := Quaternion.IDENTITY; var pret := false; var heure := 0.0; var humeur := ""; var humeur_t := 0.0; var calme := 0.0; var prochain := 6.0; var geste_t := -1.0; var geste_long := 3.0; var sens := 1.0
 

@@ -109,6 +109,8 @@ int fit_pose(Fit*,int layer,const FitPoint *posed,int count,const FitPlane *opti
  * Keep the order of moving capsules stable. A sphere uses two equal endpoints.
  * Success returns 0. One step advances 1/steps_per_second simulation seconds. */
 int fit_step(Fit*,const float input[10],const FitCapsule *shapes,int count);
+/* Added for the workshop: the most substeps fast capsules may ask for (default 16). */
+int fit_max_substeps(Fit*,int n);
 /* Aerodynamic interpolation between signed normal quadratic and the
  * full-speed times normal-speed term. Zero (default) retains legacy drag.
  * Optional source sampler. Pass the same output to all actors in one field.

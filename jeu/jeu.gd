@@ -75,6 +75,9 @@ func grimper(r: Dictionary) -> void:
 	etat = "approche"; t = 0.0; haut = r.h; cap = -r.n; de = r.mur + r.n * Geste.RECUL; rang = ["Climb_Low" if haut < 0.80 else "Climb_High"]; montrer("determination", 1.4); pilote.set_physics_process(false)
 func asseoir() -> void:
 	var l := banc.to_local(corps.global_position); etat = "vers_banc"; t = 0.0; cap = banc.global_basis.z; de = banc.to_global(Vector3(clampf(l.x, -0.55, 0.55), 0, 0.075 + 0.365)); de.y = corps.global_position.y; pilote.set_physics_process(false)
+## The seat of the bench as she has it under her: height, front edge, back rest.
+func siege(oui: bool) -> void:
+	for e in suzu.vent.etoffes: e.set("siege", Vector3(0.50, 0.14, -0.30) if oui else Vector3.ZERO)
 func lever() -> void:
 	if t < 1.6: return
 	etat = "se_leve"; t = 0.0; suzu.allure.geste("Sit_Up", 0.15, 0.2)
@@ -124,7 +127,7 @@ func _physics_process(dt: float) -> void:
 		"approche", "vers_banc":
 			var u := smoothstep(0.0, 1.0, clampf(t / 0.32, 0.0, 1.0)); corps.global_position = p.lerp(Vector3(de.x, p.y, de.z), clampf(u * 0.5, 0.0, 1.0) if t < 0.32 else 1.0); corps.rotation.y = lerp_angle(corps.rotation.y, atan2(cap.x, cap.z), 1.0 - exp(-dt * 12.0))
 			if t > 0.34: corps.rotation.y = atan2(cap.x, cap.z); porter(true); de = corps.global_position; t = 0.0; if etat == "approche": etat = "grimpe"; al.geste(rang[0], 0.06, 0.2)
-			if t == 0.0 and etat == "vers_banc": etat = "assise"; al.geste("Sit_Down", 0.15, 0.1); clips.boucle = false; montrer("sourire", 3.0)
+			if t == 0.0 and etat == "vers_banc": etat = "assise"; al.geste("Sit_Down", 0.15, 0.1); siege(true); clips.boucle = false; montrer("sourire", 3.0)
 		"grimpe":
 			var tb: Array = Geste.MONTEES[rang[0]]; var o := Geste.chemin(tb, t); var fin: float = tb[-1][0]; corps.global_position = de + cap * o.z + Vector3(0, maxf(0.0, o.y + (haut - tb[-1][1]) * smoothstep(tb[1][0] - 0.04, tb[2][0], t)), 0) # a higher ledge: she leaps higher to reach it
 			if t > fin - 0.12: porter(false); etat = "libre"; al.fin_geste(0.15)
@@ -135,7 +138,7 @@ func _physics_process(dt: float) -> void:
 			if t > 1.7 and m.length() > 0.5: lever()
 		"se_leve":
 			if t > 0.85: al.fin_geste(0.15) if al.geste_nom != "" else null; corps.global_position = de - cap * 0.365 * (1.0 - clampf((t - 0.85) / 0.15, 0.0, 1.0))
-			if t > 1.02: porter(false); etat = "libre"
+			if t > 1.02: porter(false); siege(false); etat = "libre"
 	if corps.velocity.y < -8.5 and humeur != "surprise": montrer("surprise", 1.2)
 	humeur_t -= dt; if humeur_t < 0.0 and humeur != "neutre": montrer("neutre", 1e9); ui.choisi = ""
 	parle -= dt; suzu.visage.parle = parle > 0.0

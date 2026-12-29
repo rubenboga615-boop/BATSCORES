@@ -23,6 +23,7 @@ func _ready() -> void:
 			s.set_shader_parameter("paint", d.albedo_texture); var retrait := 0.04 if d.resource_name.ends_with("_Legs") else 0.0; s.set_shader_parameter("retrait", retrait); s.set_shader_parameter("face", 1.0 if au_visage else 0.0); s.set_shader_parameter("skin", 1.0 if d.resource_name.ends_with("_Torso") else 0.0)
 			if contour: var c := ShaderMaterial.new(); c.shader = _trait; c.set_shader_parameter("paint", d.albedo_texture); c.set_shader_parameter("recul", 0.014 if d.resource_name.ends_with("_Coat") else 0.012 if d.resource_name.ends_with("_Hair") else 0.005); c.set_shader_parameter("retrait", retrait); c.set_shader_parameter("width", 1.1 if au_visage else (1.25 if d.resource_name.ends_with("_Hair") else 1.7)); s.next_pass = c
 			m.set_surface_override_material(i, s)
+			if au_visage: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # her hair throws it
 			if d.resource_name.ends_with("_Hair"): for h: ShaderMaterial in ([s, s.next_pass] if contour else [s]): h.set_shader_parameter("cheveux", 1.0); cedent.append(h)
 			if au_visage and m.mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_CUSTOM0:
 				var v := ShaderMaterial.new(); v.shader = _visage; var t := ShaderMaterial.new(); t.shader = _trait_visage; var b := ShaderMaterial.new(); b.shader = _sourcils; b.render_priority = 1; v.next_pass = b; if contour: b.next_pass = t

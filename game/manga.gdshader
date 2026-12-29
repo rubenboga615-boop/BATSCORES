@@ -8,7 +8,7 @@ uniform vec3 skin_shade = vec3(0.93, 0.76, 0.73);
 uniform float skin = 0.0;
 // 1 on the face: its light comes from the side only, so that no shadow cuts across nose and cheeks.
 uniform float face = 0.0;
-varying vec3 tone;
+varying vec3 tone; varying float dessous; // the inner side of a lock, or a lock that lies under the others
 uniform float cheveux = 0.0; uniform float uSide = 0.0; uniform vec3 uAhead = vec3(0.0, 0.0, 0.001); uniform vec3 oeil;
 // Seen from the side her near cheek goes back, and the hair before it with it.
 vec3 cede(vec3 at, vec2 strand, float held) {
@@ -21,12 +21,15 @@ vec3 cede(vec3 at, vec2 strand, float held) {
 // Metres her thighs stand back from the eye, along the line of sight: they stay where they are on the screen, but the skirt over them always lies on top.
 uniform float retrait = 0.0;
 void vertex() {
+	dessous = cheveux * step(4.0, floor(UV2.x / 10.0));
 	VERTEX = cede(VERTEX, UV2, CUSTOM0.x);
 	if (retrait > 0.0) { vec3 v = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; v += (PROJECTION_MATRIX[3][3] > 0.5 ? vec3(0.0, 0.0, -1.0) : normalize(v)) * retrait * smoothstep(0.35, 0.60, VERTEX.y); VERTEX = (inverse(MODELVIEW_MATRIX) * vec4(v, 1.0)).xyz; }
 }
 void fragment() {
 	// Worked out in screen colours, which is what Compatibility paints in; the other renderers want linear light.
 	vec3 c = texture(paint, UV).rgb; if (!OUTPUT_IS_SRGB) { c = pow(c, vec3(1.0 / 2.2)); }
+	// The inside of her hair is a deeper brown, not the pale down it was painted with: in the shade that went grey.
+	if (dessous > 0.5) { c = mix(c, vec3(0.60, 0.31, 0.18) * (0.75 + 0.35 * c.r), smoothstep(0.56, 0.66, c.g / max(c.r, 0.01)) * smoothstep(0.30, 0.45, c.r)); }
 	float warm = skin * smoothstep(0.02, 0.10, c.r - c.b) * smoothstep(0.10, 0.30, c.r);
 	float dark = smoothstep(0.30, 0.10, dot(c, vec3(0.2126, 0.7152, 0.0722)));
 	tone = mix(mix(shade, shade * vec3(0.82, 0.84, 0.84), dark), skin_shade, max(warm, face));

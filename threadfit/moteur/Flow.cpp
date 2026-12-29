@@ -669,6 +669,7 @@ struct Garment {
         }
         return r.n==0;
     }
+    int maxSub=16;
     int run(const float*input,const Capsule*cap,int nc,const WindSource* sources=nullptr,int amount=0){
         if(nc<0||nc>64||(!cap&&nc)||!input)return -1;
         for(int i=0;i<10;i++)if(!good(input[i]))return -2;
@@ -699,7 +700,7 @@ struct Garment {
                 V a=cap[i].a-shape[i].a,b=cap[i].b-shape[i].b;
                 float dist2=hi(dot(a,a),dot(b,b));
                 float unit=hi(.003f,.105f*lo(cap[i].ra,cap[i].rb));
-                while(steps<=8&&dist2>steps*steps*unit*unit)steps*=2;
+                while(steps*2<=maxSub&&dist2>steps*steps*unit*unit)steps*=2; // maxSub: added for the workshop, see fit_max_substeps
             }
         }
         load=frame.sample(rootVelocity,hz);
@@ -814,6 +815,8 @@ API(fit_control_map)int fit_control_map(Garment*g,int layer,int n,int*driver,V*r
     }
     return 0;
 }
+// Added for the workshop: limbs that move fast may split a step no further than this. A phone cannot pay for 16.
+API(fit_max_substeps) int fit_max_substeps(Garment*g,int n){if(!g||n<1||n>16)return -1;g->maxSub=n;return 0;}
 API(fit_step) int fit_step(Garment*g,const float*input,const Capsule*cs,int nc){return g?g->run(input,cs,nc):-10;}
 API(fit_step_winds) int fit_step_winds(Garment*g,const float*input,const Capsule*cs,int nc,const WindSource*w,int n){return g?g->run(input,cs,nc,w,n):-10;}
 API(fit_pose) int fit_pose(Garment*g,int i,const V*x,int n,const Plane*p){auto a=choose(g,i);return a&&a->pose(x,n,p)?0:-1;}

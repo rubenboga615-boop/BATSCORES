@@ -12,12 +12,14 @@ using namespace godot;
 static float lisse(float a, float b, float x) { float t = CLAMP((x - a) / (b - a), 0.f, 1.f); return t * t * (3 - 2 * t); }
 static FitPoint haut(const Vector3 &v) { return { (float)v.x, (float)-v.z, (float)v.y }; } // the engine's Z is up
 static Vector3 bas(const FitPoint &p) { return Vector3(p.x, p.z, -p.y); }
+// Steps a second. Half as many cost half, but the skirt then goes into her thighs as she runs.
+static const int CADENCE = 60;
 struct Os { Vector3 a, b; float ra, rb; };
 
 class Etoffe : public SkeletonModifier3D {
 	GDCLASS(Etoffe, SkeletonModifier3D)
 	Fit *f = nullptr; int H = 0, W = 0; bool pret = false, manche = false; double reste = 0; String cote = "l";
-	PackedByteArray donnees; Vector3 vent; bool repose = false; int64_t pas_faits = 0;
+	PackedByteArray donnees; Vector3 vent; Vector3 siege; bool repose = false; int64_t pas_faits = 0;
 	std::vector<int> os, parent; std::vector<Vector3> fait, but, avant, x, vu, plan_n; std::vector<float> plan_g, bras; std::vector<Basis> cadre; std::vector<Os> corps, corps_av;
 	int b0 = -1, b1 = -1, b2 = -1, b3 = -1, tronc = -1, bassin = -1, jl[6]; Transform3D r0, r1, monde_av; float UP = 0, LOW = 0;
 	Vector3 &at(std::vector<Vector3> &v, int k, int i) { return v[k * W + (i + W) % W]; }
@@ -44,7 +46,7 @@ class Etoffe : public SkeletonModifier3D {
 			Vector3 d0 = (r1.origin - r0.origin).normalized(), d1 = (k->get_bone_global_rest(b2).origin - r1.origin).normalized(); bras.clear();
 			for (int r = 0; r < H; r++) { Vector3 c; for (int i = 0; i < W; i++) { c += at(fait, r, i) / W; } float a = (c - r0.origin).dot(d0); bras.push_back(a < UP - 0.004f ? a : UP + (c - r1.origin).dot(d1)); }
 		} else { r0 = k->get_bone_global_rest(bassin); }
-		fermer(); f = fit_open(donnees.ptr(), donnees.size(), 4, 0, 60);
+		fermer(); f = fit_open(donnees.ptr(), donnees.size(), 4, 0, CADENCE); if (f) { fit_max_substeps(f, 4); }
 		if (!f || fit_nodes(f, 0) != H * W || fit_count(f, 0) != H * W) { ERR_PRINT("cloth and net do not agree"); fermer(); return false; }
 		// A sleeve keeps its cut. A pleated skirt opens its pleats, so its measure round is that of the guide.
 		if (manche) { fit_lock_cut(f, 0, 1); fit_capsule_limits(f, 0, 16, 1.03f, 3.f); }
@@ -52,6 +54,22 @@ class Etoffe : public SkeletonModifier3D {
 		if (!manche) { for (int s = 0; s < 6; s += 3) { Vector3 A = k->get_bone_global_rest(jl[s]).origin, B = k->get_bone_global_rest(jl[s + 1]).origin; Os c = { A.lerp(B, 0.08f), B, 0.088f, 0.062f }; for (int i = 0; i < H * W; i++) { aise[i] = MIN(aise[i], vide(fait[i], c) - 0.006f); } } }
 		x = but; plan_n = but; plan_g.assign(H * W, 0.f);
 		return true;
+	}
+	// A seat under her, in her own space: how high it is, how far forward it goes, how far back. All 0: none.
+	float assise(Skeleton3D *k) { return siege.x > 0 ? 1.f - lisse(siege.x + 0.16f, siege.x + 0.32f, (float)k->get_bone_global_pose(bassin).origin.y) : 0.f; }
+	// Cloth does not hang through the seat: where it meets it, it goes on along it, outward.
+	void poser_siege(Skeleton3D *k) {
+		float w = assise(k); if (w <= 0) { return; } const float y = siege.x + 0.008f;
+		for (int i = 0; i < W; i++) { std::vector<Vector3> neuf(H); neuf[0] = at(but, 0, i);
+			for (int r = 1; r < H; r++) {
+				Vector3 d = at(but, r, i) - at(but, r - 1, i), q = neuf[r - 1] + d; float l = d.length();
+				if (q.y < y + 0.0008f * r && q.z < siege.y && neuf[r - 1].z < siege.y) {
+					Vector3 h = plan_n[r * W + i]; h.y = 0; h = h.length() > 0.05f ? h.normalized() : Vector3(0, 0, -1); float bas_ = CLAMP((float)neuf[r - 1].y - y, 0.f, l);
+					q = neuf[r - 1] + h * std::sqrt(MAX(0.f, l * l - bas_ * bas_)); q.y = neuf[r - 1].y - bas_; q.y = MAX((float)q.y, y + 0.0008f * r); q.z = MAX(q.z, siege.z);
+				}
+				neuf[r] = q;
+			}
+			for (int r = 1; r < H; r++) { at(but, r, i) = at(but, r, i).lerp(neuf[r], w); } }
 	}
 	// The body of this moment, in her own space.
 	void corps_du_moment(Skeleton3D *k) {
@@ -77,7 +95,8 @@ class Etoffe : public SkeletonModifier3D {
 			hors[i] = at(but, 0, i) - mid; hors[i] = (hors[i] - R.get_column(1) * hors[i].dot(R.get_column(1))).normalized(); axe[i] = hors[i].cross(Vector3(R.get_column(1))).normalized();
 			// Let down from above until it lies on a leg, so that a raised thigh always carries it and never comes out in front of it.
 			float th = 0;
-			for (float a = 1.9f; a > 0; a -= 0.04f) {
+			float d0 = pret && (int)leve_av.size() == W ? MIN(1.9f, 0.04f * std::ceil((leve_av[i] + 0.45f) / 0.04f)) : 1.9f; // a leg does not get further than this in one picture
+			for (float a = d0; a > 0; a -= 0.04f) {
 				bool pose = false; Basis T(axe[i], a);
 				for (int r = 2; r < H && !pose; r++) { for (float u : { 0.5f, 1.f }) { Vector3 q = at(but, r - 1, i).lerp(at(but, r, i), u); q = at(but, 0, i) + T.xform(q - at(but, 0, i)); float jeu = MIN(0.012f, u < 1 ? MIN(aise[(r - 1) * W + i], aise[r * W + i]) : aise[r * W + i]) - 0.004f; for (auto &c : jambes) { if (vide(q, c) < jeu) { pose = true; break; } } } }
 				if (pose) { th = a; break; }
@@ -120,6 +139,7 @@ protected:
 		ClassDB::bind_method(D_METHOD("set_cote", "v"), &Etoffe::set_cote); ClassDB::bind_method(D_METHOD("get_cote"), &Etoffe::get_cote); ADD_PROPERTY(PropertyInfo(Variant::STRING, "cote"), "set_cote", "get_cote");
 		ClassDB::bind_method(D_METHOD("set_vent", "v"), &Etoffe::set_vent); ClassDB::bind_method(D_METHOD("get_vent"), &Etoffe::get_vent); ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "vent"), "set_vent", "get_vent");
 		ClassDB::bind_method(D_METHOD("set_repose", "v"), &Etoffe::set_repose); ClassDB::bind_method(D_METHOD("get_repose"), &Etoffe::get_repose); ADD_PROPERTY(PropertyInfo(Variant::BOOL, "repose"), "set_repose", "get_repose");
+		ClassDB::bind_method(D_METHOD("set_siege", "v"), &Etoffe::set_siege); ClassDB::bind_method(D_METHOD("get_siege"), &Etoffe::get_siege); ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "siege"), "set_siege", "get_siege");
 		ClassDB::bind_method(D_METHOD("mesure"), &Etoffe::mesure);
 	}
 public:
@@ -127,6 +147,7 @@ public:
 	void set_manche(bool v) { manche = v; } bool get_manche() const { return manche; }
 	void set_cote(const String &v) { cote = v; } String get_cote() const { return cote; }
 	void set_vent(const Vector3 &v) { vent = v; } Vector3 get_vent() const { return vent; }
+	void set_siege(const Vector3 &v) { siege = v; } Vector3 get_siege() const { return siege; }
 	void set_repose(bool v) { repose = v; if (v) { pret = false; } } bool get_repose() const { return repose; }
 	// How deep the worst knot, or middle between two knots, lies inside the body (m, 0 if none), how much the cloth is stretched at worst, and the steps done.
 	Vector3 mesure() {
@@ -139,11 +160,11 @@ public:
 	void _process_modification_with_delta(double dt) override {
 		Skeleton3D *k = get_skeleton(); if (!k || repose) { return; }
 		if (!f && !ouvrir(k)) { return; }
-		corps_du_moment(k); if (manche) { guide_manche(k); } else { guide_jupe(k); }
+		corps_du_moment(k); if (manche) { guide_manche(k); } else { guide_jupe(k); poser_siege(k); }
 		Transform3D M = k->get_global_transform(); Basis tour = M.basis.orthonormalized();
 		if (pret && M.origin.distance_to(monde_av.origin) > 1.5f) { pret = false; }
 		const int n = H * W; std::vector<FitPoint> pose(n); std::vector<FitPlane> murs(n); std::vector<FitCapsule> caps(corps.size());
-		int pas = 0; if (!pret) { fit_reset(f); avant = but; corps_av = corps; monde_av = M; reste = 0; pas = 1; } else { reste += MIN(dt, 0.07) * 60.0; pas = int(reste + 0.02); reste = MAX(0.0, reste - pas); }
+		int pas = 0; if (!pret) { fit_reset(f); avant = but; corps_av = corps; monde_av = M; reste = 0; pas = 1; } else { reste += MIN(dt, 0.07) * CADENCE; pas = int(reste + 0.02); reste = MAX(0.0, reste - pas); pas = MIN(pas, 2); /* few pictures: the cloth goes a little slower, or it would take the time of the next ones */ }
 		Vector3 v = pret && dt > 1e-5 ? tour.xform_inv(M.origin - monde_av.origin) / dt : Vector3(), w; if (pret && dt > 1e-5) { Quaternion q = Quaternion(monde_av.basis.orthonormalized().inverse() * tour).normalized(); if (q.w < 0) { q = -q; } w = q.get_axis() * q.get_angle() / dt; if (q.get_angle() < 1e-5) { w = Vector3(); } }
 		v = v.limit_length(12.f); w = w.limit_length(14.f); FitPoint fv = haut(v), fw = haut(w), fa = haut(tour.xform_inv(vent)); fit_set_root_velocity(f, fv.x, fv.y, fv.z); fit_set_frame_spin(f, fw.x, fw.y, fw.z, 0, 0, 0);
 		const float entree[10] = { fa.x, fa.y, fa.z, 0, 0, 0, 1, 1, 1, 1 };
@@ -156,9 +177,11 @@ public:
 		}
 		if (pas > 0) { std::vector<FitPoint> sorti(n); fit_control_xyz(f, 0, sorti.data(), n); for (int i = 0; i < n; i++) { x[i] = bas(sorti[i]) - but[i]; } avant = but; corps_av = corps; }
 		monde_av = M; pret = true; vu.resize(n); for (int i = 0; i < n; i++) { vu[i] = but[i] + x[i]; }
+		if (float w = assise(k); w > 0) { for (int i = manche ? 0 : W; i < n; i++) { Vector3 &q = vu[i]; if (q.z < siege.y && q.z > siege.z - 0.10f) { if (q.y < siege.x + 0.006f) { q.y += (siege.x + 0.006f - q.y) * w; } if (q.z < siege.z) { q.z += (siege.z - q.z) * w; } } } }
 		std::vector<Transform3D> T(n);
 		for (int r = 0; r < H; r++) { for (int i = 0; i < W; i++) { int a = r * W + i; T[a] = Transform3D(lie(vu, r, i) * cadre[a], vu[a]); } }
-		for (int a = 0; a < n; a++) { Transform3D P = !manche && a >= W ? T[a - W] : k->get_bone_global_pose(parent[a]); Transform3D q = P.affine_inverse() * T[a]; k->set_bone_pose_position(os[a], q.origin); k->set_bone_pose_rotation(os[a], q.basis.get_rotation_quaternion()); }
+		std::vector<Transform3D> dessus(n); for (int a = 0; a < n; a++) { if (manche || a < W) { dessus[a] = a > 0 && parent[a] == parent[a - 1] ? dessus[a - 1] : k->get_bone_global_pose(parent[a]); } }
+		for (int a = 0; a < n; a++) { Transform3D P = !manche && a >= W ? T[a - W] : dessus[a]; Transform3D q = P.affine_inverse() * T[a]; k->set_bone_pose_position(os[a], q.origin); k->set_bone_pose_rotation(os[a], q.basis.get_rotation_quaternion()); }
 	}
 	~Etoffe() { fermer(); }
 };

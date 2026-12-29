@@ -30,3 +30,11 @@ Licence MIT : voir [`LICENSE`](LICENSE). La méthode et une partie du code vienn
 - `game/queue.gd` moves the tail live: it follows the hips late and softly and does not wag by itself. Sweeps come only with a glad mood and stop; now and then one slow move when she stands still; seated, it lies along the seat.
 - `game/vent.gd` adds only wind, starts and stops on top of the clips. In still air the clips are seen as they are.
 - `jeu/jeu.gd` (`_process`) is the camera: swipes are spread over a few pictures, it stays close on the character, and comes round behind her only when no finger holds the view. `jeu/interface.gd` puts the stick where the left thumb lands and shows the pictures per second.
+
+### Speed
+
+Measured in Chromium with its profiler (a phone's browser runs on one thread, so what counts is the work per picture):
+
+- The cloth takes at most two steps a picture and at most four substeps a step (`fit_max_substeps`, added to ThreadFit's engine). Before, fast limbs asked for sixteen, and a slow phone had to do more steps the slower it was.
+- `Terrain._fondre` melts what never moves into one mesh for each paint; one shadow pass instead of two.
+- `jeu/web.py` takes out two questions the web glue put to the graphics chip at every picture, each of which made everything wait.
