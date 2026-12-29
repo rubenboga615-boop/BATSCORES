@@ -56,7 +56,21 @@ suzu.visage.parle = true          # la bouche bouge ; elle cligne des yeux toute
 Vent.souffle = Vector3(3, 0, 0)   # pour tout le monde
 ```
 
-Le visage est dessiné par `visage.gdshader` à partir de courbes en millimètres. Au-delà de `portee` (14 m) la texture peinte le remplace. La bouche n'est pas calée sur un son. Les couleurs sont réglées pour le rendu Compatibility ; Forward+ et Mobile sont prévus mais pas essayés. Retirer un personnage affiche des messages « material is null » dans la console, à corriger.
+Le visage est dessiné par `visage.gdshader` à partir de courbes en millimètres. Au-delà de `portee` (14 m) la texture peinte le remplace. La bouche n'est pas calée sur un son. Les couleurs sont réglées pour le rendu Compatibility ; Forward+ et Mobile sont prévus mais pas essayés.
+
+### Mouvement vivant
+
+```gdscript
+var corps := CharacterBody3D.new(); add_child(corps)   # avec sa CollisionShape3D
+var suzu := Personnage.new(); suzu.fichier = preload("res://suzu.glb"); suzu.vivante = true; corps.add_child(suzu)
+var pilote := Pilote.new(); corps.add_child(pilote)
+pilote.vers = Vector3(0, 0, 1); pilote.allure = 1.45   # direction, vitesse en m/s ; Vector3.ZERO pour s'arrêter
+pilote.sauter()
+```
+
+- `Allure` choisit et mélange marche, course et saut d'après le déplacement réel : un pas couvre exactement le sol parcouru.
+- `Corps` : elle se penche au départ, au frein et en virage, plie à l'atterrissage, et le pied posé reste où il est, aussi en pente.
+- `Jupe` simule la jupe et les manches (`Jupe.manche`) en vrai tissu à l'écran, jusqu'à `portee` ; plus loin, le mouvement cuit dans le GLB prend le relais. Coût mesuré sur le PC de test : environ 1,7 ms par image pour un personnage. Pas encore mesuré sur un téléphone.
 
 ## Limites
 - Le contour noir et l'ombre nette « anime » sont un shader : le GLB contient les couleurs, pas ce rendu.

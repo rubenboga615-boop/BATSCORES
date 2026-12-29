@@ -21,8 +21,10 @@ void vertex() {
 	vec3 v = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz, n = normalize(mat3(MODELVIEW_MATRIX) * NORMAL);
 	float pixel = 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y) * (flat_view ? 1.0 : -v.z);
 	// Only sideways on the screen, so that the line is as wide wherever the surface faces.
-	v.xy += n.xy / max(0.25, length(n.xy)) * clamp(pixel * width, 0.0004, 0.008);
-	v += (flat_view ? vec3(0.0, 0.0, -1.0) : normalize(v)) * recul;
+	float out_ = clamp(pixel * width, 0.0004, 0.006);
+	v.xy += n.xy / max(0.25, length(n.xy)) * out_;
+	// The wider the line, the further back it lies, or it would come through in folds.
+	v += (flat_view ? vec3(0.0, 0.0, -1.0) : normalize(v)) * max(recul, out_ * 2.2);
 	VERTEX = (inverse(MODELVIEW_MATRIX) * vec4(v, 1.0)).xyz;
 }
 void fragment() {

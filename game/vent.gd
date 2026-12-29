@@ -12,13 +12,13 @@ static var souffle := Vector3.ZERO
 
 # stiff at the root and at the tip, damping, how much the air pushes, the furthest turn, how much of a start or stop it feels
 const GENRES := {
-	"skirt": [15.0, 10.0, 0.50, 3.2, 0.55, 0.35], "hair": [16.0, 9.0, 0.50, 2.6, 0.50, 0.35], "sleeve": [18.0, 12.0, 0.45, 3.4, 0.50, 0.30],
+	"skirt": [15.0, 10.0, 0.50, 3.2, 0.55, 0.35], "hair": [15.0, 11.0, 0.55, 2.6, 0.24, 0.30], "sleeve": [18.0, 12.0, 0.45, 3.4, 0.50, 0.30],
 	"bow": [26.0, 20.0, 0.35, 3.0, 0.35, 0.3], "bowtail": [16.0, 10.0, 0.40, 3.4, 0.70, 0.35], "cord": [18.0, 13.0, 0.35, 2.4, 0.60, 0.35], "tail": [10.0, 7.0, 0.45, 1.6, 0.30, 0.4], "ear": [32.0, 26.0, 0.45, 2.5, 0.16, 0.1] }
 class Brin:
-	var os: PackedInt32Array; var parent: int; var g: Array; var hors: PackedVector3Array; var x: PackedVector3Array; var v: PackedVector3Array; var phase: float
+	var os: PackedInt32Array; var parent: int; var g: Array; var hors: PackedVector3Array; var x: PackedVector3Array; var v: PackedVector3Array; var phase: float; var tissu: Jupe
 var brins: Array[Brin] = []
 var pret := false; var pose := 0; var avant := Vector3.ZERO; var allure := Vector3.ZERO; var heure := 0.0
-var duree_us := 0
+var duree_us := 0; var tissus: Array[Jupe] = [] # they see to skirt and sleeves themselves when near
 
 func _ready() -> void:
 	var k := get_skeleton(); if k == null: return
@@ -28,6 +28,8 @@ func _ready() -> void:
 		var m := nom.search(k.get_bone_name(i))
 		if m == null or not GENRES.has(m.get_string(1)): continue
 		var b := Brin.new(); b.parent = k.get_bone_parent(i); b.g = GENRES[m.get_string(1)]; if m.get_string(1) == "hair" and m.get_string(3) in ["7", "8"]: b.g = [24.0, 15.0, 0.6, 1.8, 0.20, 0.25] # the locks before her ears stay by her face
+		for c in tissus:
+			if k.get_bone_name(i).begins_with(c.nom): b.tissu = c
 		b.phase = randf() * 0.6 + i * 0.13
 		var j := i; while true:
 			b.os.append(j); var fils := k.get_bone_children(j); if fils.is_empty(): break
@@ -68,6 +70,7 @@ func pas(dt: float) -> void:
 	var ici := heure * 1.3 - monde.origin.dot(air.normalized()) * 0.35
 	var n := maxi(1, ceili(dt / 0.0125)); var h := dt / n
 	for b in brins:
+		if b.tissu and b.tissu.vive: continue
 		var haut := k.get_bone_global_pose(b.parent); var droit := haut.basis.orthonormalized()
 		var tenu := tour * droit; var libre := tenu; var pied := tour * (haut * k.get_bone_pose_position(b.os[0])) * taille
 		var bouffee := 1.0 - rafales * 0.5 + rafales * (0.32 * sin(ici + b.phase * 0.7) + 0.24 * sin(ici * 2.7 + b.phase * 2.0) + 0.14 * sin(ici * 6.1 + b.phase * 5.0))

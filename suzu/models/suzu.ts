@@ -38,7 +38,7 @@ export default async function bake(): Promise<s.ModelWithAnimations> {
     }
     rig.bones.get("Head")!.scale.setScalar(HEAD);
     root.name = "Suzu";
-    const names = ["Idle_Loop", ...GAITS.map((g) => g.name)].filter((n) => !process.env.CLIPS || process.env.CLIPS.split(",").includes(n));
+    const names = ["Idle_Loop", ...GAITS.map((g) => g.name), "Jump_Start", "Jump_Loop", "Jump_Land", "Idle_Look"].filter((n) => !process.env.CLIPS || process.env.CLIPS.split(",").includes(n));
     const animations = settle(root, (await pilotClips(rig)).filter((c: AnimationClip) => names.includes(c.name)));
     // The bake checks itself: no skin may stand out through the skirt.
     for (const [name, found] of Object.entries(pierced(root, animations, DOWN, ACROSS))) { console.log("skirt", name, found.points === 0 ? "clear" : `${found.points} points, ${found.worst} mm, ${found.where}`); }

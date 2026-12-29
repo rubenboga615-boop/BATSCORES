@@ -41,19 +41,19 @@ export const GAITS: Gait[] = [
         name: "Stroll_Loop",
         speed: 0.75, cycle: 1.24, stay: 0.57, ahead: 0.310, sit: 0.016, bounce: 0.011, low: 0.035, roll: [[0, -11], [0.12, -3.5], [0.23, 0], [0.38, 1.2], [0.50, 4], [0.6, 8]], push: 18, crease: 30,
         thigh: [0.70, 24], knee: [0.38, 63], hang: [[0.15, 12], [0.32, 11], [0.60, -5]], meet: 0.06, leave: [0.04, 0.12], land: 0.16, fall: 0.2, wide: 0.060, lean: [1, 0, 1], nod: 0.6, twist: [3.5, 5], sway: 0.022, tilt: 2.4, slope: 1.2,
-        swing: [-13, 8], bend: [10, 20], off: [18, 18, 14, 2], drag: 7, droop: -4, curl: 0.24,
+        swing: [-13, 8], bend: [10, 20], off: [12.5, 14, 10, 1], drag: 7, droop: -4, curl: 0.24,
     },
     {
         name: "Walk_Loop",
         speed: 1.45, cycle: 0.93, stay: 0.55, ahead: 0.395, sit: 0.022, bounce: 0.016, low: 0.025, roll: [[0, -16], [0.11, -5.5], [0.22, 0], [0.36, 1.2], [0.49, 4.5], [0.6, 10]], push: 22, crease: 32,
         thigh: [0.70, 28], knee: [0.34, 62], hang: [[0.15, 16], [0.34, 16], [0.68, -5]], meet: 0.034, leave: [0.04, 0.12], land: 0.16, fall: 0.2, wide: 0.060, lean: [2, 1.5, 1], nod: 1.2, twist: [6, 8.5], sway: 0.021, tilt: 3.0, slope: 1.8,
-        swing: [-25, 17], bend: [11, 34], off: [18, 19, 14, -9], drag: 13, droop: -4, curl: 0.25,
+        swing: [-25, 17], bend: [11, 34], off: [13, 15, 10, -8], drag: 13, droop: -4, curl: 0.25,
     },
     {
         name: "Trot_Loop",
         speed: 3.0, cycle: 0.74, stay: 0.29, ahead: 0.335, sit: 0.046, bounce: 0.031, low: 0.15, roll: [[0, -7], [0.14, 0], [0.4, 2], [0.56, 10]], push: 25, crease: 30,
         thigh: [0.74, 34], knee: [0.45, 86], hang: [[0.2, 22], [0.4, 22], [0.7, -5]], meet: 0.034, leave: [0.03, 0.06], land: 0.12, fall: 0.5, wide: 0.056, lean: [5, 7, 2], nod: 1.8, twist: [6, 9], sway: 0.016, tilt: 4.0, slope: 4.0,
-        swing: [-38, 16], bend: [46, 84], off: [21, 20, 9, -2], drag: 12, droop: 8, curl: 0.38,
+        swing: [-38, 16], bend: [46, 84], off: [17, 17, 8, -3], drag: 12, droop: 8, curl: 0.38,
     },
     {
         name: "Jog_Loop",
