@@ -28,10 +28,25 @@ Copier `suzu/` sous un nouveau nom, renommer `models/suzu.ts`, puis changer :
 
 `CLIPS=Sprint_Loop node bake.mjs ...` ne calcule qu'une animation, pour essayer vite.
 
+## Une troupe à partir d'un seul personnage
+    ./make.sh Suzu                    # d'abord elle : écrit out/suzu.bin
+    ./cast.sh 0.35 [nom...]           # puis les autres -> dist/<nom>.glb
+    node cast_check.mjs miko yuna     # jupe traversée ? pieds au sol ?
+
+| Fichier | Rôle |
+| --- | --- |
+| `cast.ts` | Les personnages : corpulence, coiffure, cornes, couleurs. C'est ici qu'on en ajoute un. |
+| `shape.ts` | Le moteur de morphologie : chaque os étire ce qu'il porte ; vêtements et animations suivent. `ground()` repose les pieds au sol. |
+| `creature.ts` | Les monstres : des volumes fondus ensemble autour des mêmes os, puis sculptés et peints. |
+| `troupe.mjs` | Les photos de groupe. |
+
+Pièges rencontrés : des poids déjà convertis l'étaient une seconde fois à l'enregistrement (corps éclatés) ; de grands pieds sur des jambes courtes s'enfoncent (5 cm) sans `ground()` ; de longues jambes traversent la jupe si elle ne s'élargit pas aussi ; `userData` part dans le GLB (+12 Mo) si on ne le vide pas.
+
+À faire : un seul visage humain pour tous (hommes compris), cheveux courts trop en casque, squelette à deux jambes seulement (pas encore de quadrupèdes ni d'ailes).
+
 ## Limites
 - Le contour noir et l'ombre nette « anime » sont un shader : le GLB contient les couleurs, pas ce rendu.
 - Les yeux sont dans la texture : pas encore de clignement ni d'expressions dans le GLB.
-- Une seule corpulence a été éprouvée. Un corps très différent demandera de reprendre les mesures.
 
 ## Licences
 Méthode et code de base : [anime-pilot](https://github.com/andrewtdiz/anime-pilot), (c) 2026 Andrew DiZenzo, MIT (garder l'avis de licence). Aucun code de Clay Engine. Outils : three.js, Manifold (Apache 2.0), watlas/xatlas, meshoptimizer, glTF-Transform.

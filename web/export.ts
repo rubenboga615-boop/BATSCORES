@@ -4,6 +4,9 @@ import { BufferAttribute, CanvasTexture, LinearFilter, LinearSRGBColorSpace, Mes
 import { ShaderMaterial as Plain } from "three-real";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { loads } from "./textures"; import { unpack } from "./unpack"; import { paintPilot } from "PLAYER/look";
+import { CAST } from "./cast"; import { plain, wardrobe } from "../app/src/look";
+/** Dresses one of the cast in the colours cast.ts gives. */
+export const wear = (as) => (root) => { if (!CAST[as].creature) { wardrobe(root).wear({ ...plain(), ...CAST[as].look, colors: CAST[as].look.colors ?? {} }); } };
 /** Pixels a side of each part's sheet. */
 const SIZE = { Face: 2048, Hair: 1024, Torso: 1024, Legs: 1024, Coat: 2048 };
 /** `file` is an address or the bytes themselves; `change(root, clips)` may alter her once she is painted; `fine` scales the sheets. */
@@ -62,6 +65,7 @@ void main() { vec4 c = texture2D(t, q); if (c.a < 0.5) { vec4 sum = vec4(0.0); f
         g.setAttribute("skinWeight", new BufferAttribute(w, 4)); g.setAttribute("skinIndex", new BufferAttribute(joint, 4));
         if (m.skeleton.bones.every((x, i) => x === shared.bones[i])) { m.bind(shared, m.bindMatrix); }
     }
+    root.traverse((o) => { o.userData = {}; }); // working notes do not go into the file
     root.name = name; for (const c of clips) { c.name = c.name.replace("_Loop", ""); }
     const glb = await new GLTFExporter().parseAsync(root, { binary: true, animations: clips, onlyVisible: false });
     renderer.dispose(); renderer.forceContextLoss();

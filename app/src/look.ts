@@ -69,6 +69,8 @@ export function wardrobe(root) {
         const paint = m.material; let text = paint.fragmentShader;
         const swap = (from, by) => { if (!text.includes(from)) { missing.push(m.name + " " + from); } text = text.replaceAll(from, by); };
         for (const [slot, list] of WRITTEN[m.name]) { for (const c of list) { const own = typeof c === "number" ? hex(c) : c; swap(own, `${typeof c === "number" ? "toneS" : "toneOf"}(${own}, ${v3(SLOTS[slot][1])}, uTo[${NAMES.indexOf(slot)}])`); } }
+        // Most of the boots and the tights is drawn on a picture: it takes the new colours too.
+        if (m.name === "Legs") { swap("return mix(base, t.rgb, t.a);", `return mix(base, vArt.x < 0.0 || vArt.x > 2.0 ? t.rgb : vArt.x > 0.565 ? toneOf(t.rgb, ${v3(SLOTS.boots[1])}, uTo[${NAMES.indexOf("boots")}]) : toneOf(t.rgb, ${v3(SLOTS.under[1])}, uTo[${NAMES.indexOf("under")}]), t.a);`); }
         if (m.name === "Face") { for (const c of WARM) { swap(hex(c), `(${hex(c)} * uSkinBy)`); } swap("0.92 * cover(lashlet(p - vec2(0.0, 2.0 * aside)", "uMark * 0.92 * cover(lashlet(p - vec2(0.0, 2.0 * aside)"); }
         const at = text.indexOf("float gBright;") + 14; if (at < 14) { missing.push(m.name + " head"); }
         paint.fragmentShader = text.slice(0, at) + HEAD_GLSL + text.slice(at); Object.assign(paint.uniforms, uniforms); paint.needsUpdate = true;
