@@ -1,5 +1,5 @@
 class_name Vent extends SkeletonModifier3D
-## Live wind for hair, skirt, sleeves, bow and tail. The clips already hold how all of it moves with the body; this adds the wind and every start, stop
+## Live wind for hair, skirt, sleeves and bow; the tail has queue.gd. The clips already hold how all of it moves with the body; this adds the wind and every start, stop
 ## and turn on top. In still air it adds next to nothing.
 
 ## Where the wind blows to, in metres per second. Everyone shares it unless `propre` is set.
@@ -13,7 +13,7 @@ static var souffle := Vector3.ZERO
 # stiff at the root and at the tip, damping, how much the air pushes, the furthest turn, how much of a start or stop it feels
 const GENRES := {
 	"skirt": [15.0, 10.0, 0.50, 3.2, 0.55, 0.35], "hair": [16.0, 12.0, 0.6, 2.4, 0.18, 0.22],
-	"bow": [26.0, 20.0, 0.35, 3.0, 0.35, 0.3], "bowtail": [16.0, 10.0, 0.40, 3.4, 0.70, 0.35], "cord": [18.0, 13.0, 0.35, 2.4, 0.60, 0.35], "tail": [10.0, 7.0, 0.45, 1.6, 0.30, 0.4], "ear": [32.0, 26.0, 0.45, 2.5, 0.16, 0.1] }
+	"bow": [26.0, 20.0, 0.35, 3.0, 0.35, 0.3], "bowtail": [16.0, 10.0, 0.40, 3.4, 0.70, 0.35], "cord": [18.0, 13.0, 0.35, 2.4, 0.60, 0.35], "ear": [32.0, 26.0, 0.45, 2.5, 0.16, 0.1] }
 class Brin:
 	var os: PackedInt32Array; var parent: int; var g: Array; var hors: PackedVector3Array; var x: PackedVector3Array; var v: PackedVector3Array; var phase: float; var pend := 0.0; var tissu: Jupe; var jupe := false
 var brins: Array[Brin] = []
@@ -48,7 +48,7 @@ func _ready() -> void:
 				"hair", "bow", "bowtail": o = p - Vector3(haut.origin.x, p.y, haut.origin.z + 0.02)
 				"cord": o = Vector3(0, 0, 1)
 			b.hors.append(inverse * o.normalized() if o.length() > 0.001 else Vector3.ZERO)
-			b.x.append(Vector3.ZERO); b.v.append(Vector3.ZERO)
+			b.x.append(Vector3.ZERO); b.v.append(Vector3.ZERO);
 		brins.append(b)
 
 func _process_modification() -> void:
@@ -77,7 +77,7 @@ func pas(dt: float) -> void:
 	for b in brins:
 		if (b.tissu and b.tissu.vive) or (b.jupe and cousu): continue
 		var haut := k.get_bone_global_pose(b.parent); var droit := haut.basis.orthonormalized()
-		var tenu := tour * droit; var libre := tenu; var pied := tour * (haut * k.get_bone_pose_position(b.os[0])) * taille
+		var tenu := tour * droit; var libre := tenu; var pied := tour * (haut * k.get_bone_pose_position(b.os[0])) * taille # all of it beside her, so that running is no gale
 		var bouffee := 1.0 - rafales * 0.5 + rafales * (0.32 * sin(ici + b.phase * 0.7) + 0.24 * sin(ici * 2.7 + b.phase * 2.0) + 0.14 * sin(ici * 6.1 + b.phase * 5.0))
 		var force: Vector3 = air * bouffee * b.g[3]; var m := b.os.size() - 1; var gros := haut.basis.get_scale().x * taille
 		# A head bent by a mood takes her hair along at the root only: lower down it hangs.
@@ -86,19 +86,19 @@ func pas(dt: float) -> void:
 			var local := Basis(k.get_bone_pose_rotation(b.os[i])); var f := 1.0 if m == 1 else float(i) / (m - 1); var raide: float = lerpf(b.g[0], b.g[1], f)
 			var parent_tenu := tenu; tenu = pend * tenu * local; libre = libre * local
 			var va := tenu * k.get_bone_pose_position(b.os[i + 1]) * gros; var r := va.length(); if r < 1e-5: continue
-			var dir := va / r; var but := pied + va; var x := b.x[i]; var v := b.v[i]
-			if not pret: x = but; v = Vector3.ZERO
+			# x is only what the air and her starts and stops put on top of the clip: in still air it dies away, and the clip is seen as it is.
+			var dir := va / r; var x := b.x[i]; var v := b.v[i]
+			if not pret: x = Vector3.ZERO; v = Vector3.ZERO
 			v -= pousse * b.g[5] * (0.35 + 0.65 * f)
+			var sorti: Vector3 = tour * droit * b.hors[i]
 			for s in n:
-				v += ((but - x) * raide * raide - v * 2.0 * b.g[2] * raide + force * (0.35 + 0.65 * f)) * h
-				var y := (x + v * h - pied).normalized()
-				var sorti: Vector3 = tour * droit * b.hors[i]; var rentre := (y - dir).dot(sorti)
-				if rentre < 0.0: y = (y - sorti * rentre).normalized()
-				var angle := acos(clampf(y.dot(dir), -1.0, 1.0)); if angle > b.g[4]: y = dir.slerp(y, b.g[4] / angle)
-				y = pied + y * r; v = (y - x) / h if h > 0.0 else v; x = y
-			b.x[i] = x; b.v[i] = v
-			tenu = Basis(Quaternion(dir, (x - pied).normalized())) * tenu
+				v += (-x * raide * raide - v * 2.0 * b.g[2] * raide + force * (0.35 + 0.65 * f)) * h; x += v * h
+			var y := (dir * r + x).normalized(); var rentre := (y - dir).dot(sorti)
+			if rentre < 0.0: y = (y - sorti * rentre).normalized()
+			var angle := acos(clampf(y.dot(dir), -1.0, 1.0)); if angle > b.g[4]: y = dir.slerp(y, b.g[4] / angle)
+			b.x[i] = x.limit_length(r * 1.5); b.v[i] = v
+			tenu = Basis(Quaternion(dir, y)) * tenu
 			k.set_bone_pose_rotation(b.os[i], (parent_tenu.inverse() * tenu).get_rotation_quaternion())
-			pied = x
+			pied += y * r
 	# The first pictures still show the pose she was built in.
 	pose += 1; pret = pose > 2

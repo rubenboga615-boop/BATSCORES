@@ -23,6 +23,9 @@ CLIPS = {
     "Punch_Right": ("143_23", 2, 4.85, 5.80, "once"),
     "Wave": ("141_16", 2, 0.5, 4.3, "once"),
     "Cheer": ("80_43", 1, 4.9, 8.0, "once"),
+    "Sit_Down": ("143_18", 1.55, 1.05, 2.33, "sit"),
+    "Sit_Up": ("143_18", 1.55, 3.68, 4.65, "rise"),
+    "Jump_Land": ("16_01", 1, 1.47, 2.45, "once"),
     "Dance_Loop": ("141_12", 2, 1.6, 8.4, "loop"),
 }
 
@@ -71,6 +74,7 @@ def smooth(a, s):
     b = np.concatenate([np.repeat(a[:1], n, 0), a, np.repeat(a[-1:], n, 0)]); return np.apply_along_axis(lambda c: np.convolve(c, k, "valid"), 0, b)
 
 def take(folder, name, f, factor, a, b, kind):
+    seat = kind if kind in ("sit", "rise") else ""; kind = "once" if seat else kind
     N, p, R, dt = bodies(f"{folder}/{f}.bvh"); dt *= factor; I = N.index; T = R[0].transpose(0, 2, 1); still = p[0]
     n = lambda x, y: np.linalg.norm(still[I(x)] - still[I(y)]); size = 0.785 / ((n("LeftUpLeg", "LeftLeg") + n("LeftLeg", "LeftFoot") + n("RightUpLeg", "RightLeg") + n("RightLeg", "RightFoot")) / 2)
     p = p[1:] * size; R = R[1:]
@@ -112,6 +116,19 @@ def take(folder, name, f, factor, a, b, kind):
         if k in turns or k[:4] in ("uppe", "fore"): w = unit(w)
         out[k] = w
     h = out["hip"]; h[:, [0, 2]] -= h[:, [0, 2]].mean(0) if kind != "once" else h[0, [0, 2]]
+    if seat:
+        # Onto the bench of the game: her feet where moves.ts has them (SEATED), her hips from standing over them to the seat and back; the way there is the person's.
+        feet = [h + out["ankle_l"], h + out["ankle_r"]]; mid = (feet[0] + feet[1]) / 2; rel = h - mid; down, up_ = (-1, 0) if seat == "sit" else (0, -1)
+        u = (rel[:, 1] - rel[up_, 1]) / (rel[down, 1] - rel[up_, 1]); w = (rel[:, 2] - rel[up_, 2]) / (rel[down, 2] - rel[up_, 2])
+        h = np.stack([rel[:, 0] - rel[down, 0], 0.774 - u * (0.774 - 0.467), 0.380 - w * 0.380], 1); out["hip"] = h
+        for k, foot, goal in (("ankle_l", feet[0], [0.085, 0.385]), ("ankle_r", feet[1], [-0.080, 0.345])):
+            # An ankle is given from its own hip joint, and that is half her hips' width off the middle.
+            w_ = out["pelvis"]; s = 0.085 if k == "ankle_l" else -0.085; half = s * np.stack([1 - 2 * (w_[:, 1]**2 + w_[:, 2]**2), 2 * (w_[:, 0]*w_[:, 1] + w_[:, 3]*w_[:, 2]), 2 * (w_[:, 0]*w_[:, 2] - w_[:, 3]*w_[:, 1])], 1)
+            foot = foot + half; foot = foot - foot[down]; out[k] = np.stack([goal[0] + foot[:, 0], np.maximum(0, foot[:, 1]), goal[1] + foot[:, 2]], 1) - h - half
+            far = np.linalg.norm(out[k], axis=1, keepdims=True); out[k] *= np.minimum(1, 0.782 / far)
+        # Whoever sat down looked at the floor all the way; she keeps her eyes up.
+        for k, by in (("head", 0.60), ("neck", 0.45), ("chest", 0.20), ("mid", 0.10)):
+            w_ = out[k] * np.where(out[k][:, 3:] < 0, -1, 1); out[k] = unit(w_ * (1 - by) + np.array([0, 0, 0, by]))
     if name == "Idle_Loop":
         # Whoever stood there stood with soft knees; she stands up straight.
         room = lambda x: max(np.linalg.norm(out[k] - [0, x, 0], axis=1).max() for k in ("ankle_l", "ankle_r")); x = 0.0

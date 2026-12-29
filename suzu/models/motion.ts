@@ -31,24 +31,26 @@ export function settle(model: Object3D, clips: AnimationClip[]): AnimationClip[]
         model.updateMatrixWorld(true);
         const speed = GAITS.find((g) => g.name === clip.name)?.speed ?? 0, run = Math.min(1, speed / 6), T = clip.duration, n = Math.max(8, Math.round(T * FPS)), dt = T / n;
         const knees = new Knees(model), springs = new Springs(model, [
-            { chains: [...hair].filter((h) => !locks.includes(h)), stiff: 22, loose: 13, damping: 0.52, air: 1.1, inertia: 0.25, weight: 6, limit: 0.17, guide: { depth: BEHIND } },
+            { chains: [...hair].filter((h) => !locks.includes(h)), stiff: 22, loose: 13, damping: 0.52, air: 1.1, inertia: 0.25, weight: 6, limit: 0.17, guide: { depth: BEHIND }, hang: 0.8 },
             { chains: locks, stiff: 25, loose: 15, damping: 0.68, air: 0.6, inertia: 0.15, weight: 6, limit: 0.09, lies: { on: find("Torso") as SkinnedMesh, hold: [0.10, 0.55, 0.9, 0.9], loose: [0.014, 0.010, 0.008, 0.008], aside: [0.030, 0.022, 0.018, 0.018] } },
-            { chains: ["tail"], stiff: 10, loose: 6, damping: 0.42, air: 0.8, inertia: 0.35, weight: 1.5, limit: 0.20 },
+            { chains: ["tail"], stiff: 10, loose: 7, damping: 0.95, air: 0.25, inertia: 0.15, weight: 1.5, limit: 0.12 },
         ], find("spine_03"));
         const cloth = new Cloth(model, { name: "skirt", chains: CHAINS, rows: ROWS, hips: "pelvis", gap: Number(process.env.GAP ?? 0.017), stiff: 80, damping: 3.2, air: 1.6, swing: 0.085 }, limbs);
         const loose = new Dangle(model, [
-            { chains: ["bow0", "bow1"], stiff: 26, loose: 20, damping: 0.40, air: 1.5, sag: 0.12, limit: 0.25 }, { chains: ["bowtail0", "bowtail1"], stiff: 17, loose: 11, damping: 0.45, air: 2.2, sag: 0.5, limit: 0.35 }, { chains: ["cord0", "cord1"], stiff: 18, loose: 14, damping: 0.35, air: 1.0, sag: 0.6, limit: 0.45 },
+            { chains: ["bow0", "bow1"], stiff: 26, loose: 20, damping: 0.75, air: 1.5, sag: 0.12, limit: 0.25 }, { chains: ["bowtail0", "bowtail1"], stiff: 17, loose: 11, damping: 0.80, air: 2.2, sag: 0.5, limit: 0.35 }, { chains: ["cord0", "cord1"], stiff: 18, loose: 14, damping: 0.35, air: 1.0, sag: 0.6, limit: 0.45 },
         ]);
         const mixer = new AnimationMixer(model); mixer.clipAction(clip).play();
         const tail = find("tail_0"), tailed = tail.quaternion.clone(), ears = ["ear_l_0", "ear_r_0"].map(find), stood = ears.map((e) => e.quaternion.clone());
         const velocity = new Vector3(0, 0, speed), wind = new Vector3(), hop = (t: number, at: number): number => { const x = (t - at) / 0.32; return x > 0 && x < 1 ? Math.sin(x * Math.PI * 2) * (1 - x) : 0; };
         // What is played once (a jump) starts from rest in its first pose, and nothing has to meet at its end.
-        const once = !/_Loop$/.test(clip.name), lead = Math.round(1.5 / dt), warm = Math.max(1, Math.ceil(2 / T)), shots: { p: Vector3; q: Quaternion; s: Vector3 }[][] = [], wags = Math.max(1, Math.round(T / 3.2)) / T;
+        const once = !/_Loop$/.test(clip.name), lead = Math.round(1.5 / dt), warm = Math.max(1, Math.ceil(2 / T)), shots: { p: Vector3; q: Quaternion; s: Vector3 }[][] = [];
+        // Her tail does not beat: of what her hips do it takes the slow part, late. Moods and turns are the game's (game/queue.gd).
+        let steady: Quaternion | undefined;
         for (let k = 0; k <= (once ? lead + n : n * (warm + KEEP)); k++) {
             const t = k * dt, inLoop = once ? Math.min(T - 1e-4, Math.max(0, k - lead) * dt) : (k % n) * dt;
             mixer.setTime(inLoop); tail.quaternion.copy(tailed); model.updateMatrixWorld(true);
-            tail.parent!.getWorldQuaternion(up);
-            tail.quaternion.copy(up.clone().invert().multiply(q.setFromAxisAngle(Y, Math.sin(t * wags * Math.PI * 2) * mix(0.30, 0.13, run))).multiply(up).multiply(tailed));
+            tail.parent!.getWorldQuaternion(up); steady = steady ? steady.slerp(up, 1 - Math.exp(-dt * 3.5)) : up.clone();
+            tail.quaternion.copy(up.clone().invert().multiply(steady).multiply(tailed));
             ears.forEach((e, i) => { const a = T > 2.5 ? hop(inLoop, 0.8 + i * 0.7) * 0.30 : 0; e.quaternion.copy(stood[i]).multiply(q.setFromAxisAngle(X, a - 0.12 * run)); });
             model.updateMatrixWorld(true); knees.update(); model.updateMatrixWorld(true);
             if (k > 0) { springs.update(new Vector3(), velocity, 0, t, dt); }

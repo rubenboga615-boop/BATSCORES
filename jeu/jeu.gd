@@ -1,7 +1,7 @@
 extends Node3D
 ## Suzu in the place: stick and buttons in, what she does out.
 var terrain: Terrain; var suzu: Personnage; var corps: CharacterBody3D; var pilote: Pilote; var ui: Interface; var cam: Camera3D
-var lacet := PI; var tangage := -0.16; var dist := 3.3; var long := 3.3; var vise := Vector3.ZERO; var portrait := false; var immobile := 0.0
+var lacet := PI; var tangage := -0.16; var dist := 3.3; var long := 3.3; var vise := Vector3.ZERO; var portrait := false; var immobile := 0.0; var reste := Vector2.ZERO # of a swipe, still to be turned
 var etat := "libre"; var t := 0.0; var banc: Node3D; var frappe := 0; var touche := false; var humeur := ""; var humeur_t := 0.0; var rang: Array; var de := Vector3.ZERO; var haut := 0.0; var cap := Vector3.FORWARD; var pousse := 0.0; var parle := 0.0; var elan := Vector3.ZERO; var clips := {}
 
 func _ready() -> void:
@@ -76,7 +76,7 @@ func grimper(r: Dictionary) -> void:
 func asseoir() -> void:
 	var l := banc.to_local(corps.global_position); etat = "vers_banc"; t = 0.0; cap = banc.global_basis.z; de = banc.to_global(Vector3(clampf(l.x, -0.55, 0.55), 0, 0.075 + 0.365)); de.y = corps.global_position.y; pilote.set_physics_process(false)
 func lever() -> void:
-	if t < 1.1: return
+	if t < 1.6: return
 	etat = "se_leve"; t = 0.0; suzu.allure.geste("Sit_Up", 0.15, 0.2)
 
 func voulu() -> Vector3:
@@ -131,11 +131,11 @@ func _physics_process(dt: float) -> void:
 		"assise":
 			# The clip begins as far ahead as she stood: both change places in the same time, so that nothing is seen of it.
 			corps.global_position = de - cap * 0.365 * clampf(t / 0.15, 0.0, 1.0)
-			if t > 1.0 and not clips.boucle: clips.boucle = true; al.geste("Sit", 0.12, 0.15)
-			if t > 1.6 and m.length() > 0.5: lever()
+			if t > 1.15 and not clips.boucle: clips.boucle = true; al.geste("Sit", 0.40, 0.15)
+			if t > 1.7 and m.length() > 0.5: lever()
 		"se_leve":
-			if t > 0.80: al.fin_geste(0.15) if al.geste_nom != "" else null; corps.global_position = de - cap * 0.365 * (1.0 - clampf((t - 0.80) / 0.15, 0.0, 1.0))
-			if t > 0.97: porter(false); etat = "libre"
+			if t > 0.85: al.fin_geste(0.15) if al.geste_nom != "" else null; corps.global_position = de - cap * 0.365 * (1.0 - clampf((t - 0.85) / 0.15, 0.0, 1.0))
+			if t > 1.02: porter(false); etat = "libre"
 	if corps.velocity.y < -8.5 and humeur != "surprise": montrer("surprise", 1.2)
 	humeur_t -= dt; if humeur_t < 0.0 and humeur != "neutre": montrer("neutre", 1e9); ui.choisi = ""
 	parle -= dt; suzu.visage.parle = parle > 0.0
@@ -151,12 +151,28 @@ func impact() -> void:
 	for q in terrain.caisses:
 		if q.global_position.distance_to(c + Vector3(0, 0.5, 0)) < 0.9: q.apply_central_impulse((d + Vector3(0, 0.25, 0)) * q.mass * 2.2)
 
+## The view. A swipe is spread over a few pictures, because fingers are not read as often as pictures are drawn; slow swipes aim, quick ones turn far.
 func _process(dt: float) -> void:
-	dt = minf(dt, 0.05); var p := corps.get_global_transform_interpolated().origin; var g := ui.vue; ui.vue = Vector2.ZERO; lacet -= g.x * 0.0052; tangage = clampf(tangage - g.y * 0.0042, -1.1, 0.45); immobile = 0.0 if g != Vector2.ZERO else immobile + dt
+	dt = minf(dt, 0.05); var p := corps.get_global_transform_interpolated().origin; var g := ui.vue; ui.vue = Vector2.ZERO
+	var vif := clampf(g.length() / maxf(dt, 0.004) / 1400.0, 0.0, 1.0); g *= lerpf(0.75, 1.2, vif) * (0.6 if portrait else 1.0)
+	# A thumb sweeps in an arc: what little goes up or down in a level swipe is not meant.
+	if absf(g.y) < absf(g.x) * 0.35: g.y *= 0.4
+	reste += Vector2(g.x * 0.0050, g.y * 0.0036); var part := reste * (1.0 - exp(-dt * 28.0)); reste -= part
+	lacet = wrapf(lacet - part.x, -PI, PI); tangage = clampf(tangage - part.y, -1.05, 0.40)
+	immobile = 0.0 if ui.regarde or reste.length() > 0.002 else immobile + dt
 	var v := corps.velocity; var s := Vector2(v.x, v.z).length()
-	# Left alone, the view slowly comes round behind her when she runs aside.
-	if immobile > 1.2 and s > 1.0 and not portrait: lacet += clampf(wrapf(atan2(-v.x, -v.z) - lacet, -PI, PI), -1.0, 1.0) * dt * 0.55 * absf(sin(atan2(-v.x, -v.z) - lacet))
+	# Only when the view has been let go for a while does it come round behind her as she runs, and it sets off gently.
+	if immobile > 2.0 and s > 1.0 and not portrait and etat == "libre":
+		var ecart := wrapf(atan2(-v.x, -v.z) - lacet, -PI, PI); var doux := smoothstep(2.0, 3.5, immobile); lacet += clampf(ecart, -1.0, 1.0) * dt * 0.6 * doux * absf(sin(ecart)); tangage = lerpf(tangage, -0.16, 1.0 - exp(-dt * 0.35 * doux))
 	var tete := suzu.os.global_transform * suzu.os.get_bone_global_pose(suzu.os.find_bone("Head")).origin; var but := tete + Vector3(0, 0.03, 0) if portrait else p + Vector3(0, 0.95 if etat == "assise" else 1.28, 0)
-	vise = vise.lerp(but, 1.0 - exp(-dt * (14.0 if portrait else 10.0))); var voulue := (1.15 if portrait else 3.3 + 0.06 * s); long = lerpf(long, voulue, 1.0 - exp(-dt * 6.0))
-	var d := Basis.from_euler(Vector3(tangage, lacet, 0)).z; var droite := Basis(Vector3.UP, lacet).x * (0.0 if portrait else 0.0); var r := rayon(vise, vise + d * (long + 0.2), 1); dist = minf(long, vise.distance_to(r.position) - 0.2) if r else lerpf(dist, long, 1.0 - exp(-dt * 8.0))
-	cam.fov = lerpf(cam.fov, 34.0 if portrait else 48.0 + 0.9 * s, 1.0 - exp(-dt * 5.0)); cam.global_position = vise + droite + d * maxf(0.35, dist); cam.look_at(vise)
+	# Close on her heels over the ground, or she would slide across the picture when the view turns; softer up and down, for steps and jumps.
+	var suit := 1.0 - exp(-dt * (14.0 if portrait else 22.0)); vise = Vector3(lerpf(vise.x, but.x, suit), lerpf(vise.y, but.y, 1.0 - exp(-dt * (14.0 if portrait else 9.0))), lerpf(vise.z, but.z, suit))
+	# Seen from below there is less room behind her: it comes nearer by itself before the ground is met.
+	var voulue := 1.15 if portrait else (3.3 + 0.05 * s) * (1.0 - 0.45 * smoothstep(0.0, 0.40, tangage)); long = lerpf(long, voulue, 1.0 - exp(-dt * 5.0))
+	var b := Basis.from_euler(Vector3(tangage, lacet, 0)); var d := b.z; var libre := long; var net := long
+	for o: Vector3 in [Vector3.ZERO, b.x * 0.2, -b.x * 0.2, b.y * 0.15, -b.y * 0.15]:
+		var r := rayon(vise, vise + o + d * (long + 0.2), 1); if r: var l := vise.distance_to(r.position) - 0.2; libre = minf(libre, l); if o == Vector3.ZERO: net = minf(net, l)
+	# In quickly before a wall, out again slowly.
+	dist = minf(net, lerpf(dist, libre, 1.0 - exp(-dt * (18.0 if libre < dist else 3.5))))
+	suzu.visible = portrait or dist > 0.5
+	cam.fov = lerpf(cam.fov, 34.0 if portrait else 48.0 + 0.7 * s, 1.0 - exp(-dt * 3.0)); cam.global_transform = Transform3D(b, vise + d * maxf(0.35, dist))

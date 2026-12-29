@@ -24,3 +24,9 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 - Le jeu d'essai : `bash jeu/monter.sh <terrain> <dossier> <moteurs construits>`, import, export Web, puis `python3 jeu/web.py`.
 
 Licence MIT : voir [`LICENSE`](LICENSE). La méthode et une partie du code viennent d'[anime-pilot](https://github.com/andrewtdiz/anime-pilot), (c) 2026 Andrew DiZenzo.
+
+### Tail, wind and view
+
+- `game/queue.gd` moves the tail live: it follows the hips late and softly and does not wag by itself. Sweeps come only with a glad mood and stop; now and then one slow move when she stands still; seated, it lies along the seat.
+- `game/vent.gd` adds only wind, starts and stops on top of the clips. In still air the clips are seen as they are.
+- `jeu/jeu.gd` (`_process`) is the camera: swipes are spread over a few pictures, it stays close on the character, and comes round behind her only when no finger holds the view. `jeu/interface.gd` puts the stick where the left thumb lands and shows the pictures per second.

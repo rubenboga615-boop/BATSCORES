@@ -35,6 +35,7 @@ var clignements := true
 var cible: Variant = null
 ## How she bends her head beyond what the clip does; her hair hangs by it (vent.gd).
 var incline := Quaternion.IDENTITY
+var humeur := "neutre"
 var tete := -1; var cou := -1; var repos: Basis
 var but := PackedFloat32Array(); var etat := PackedFloat32Array(); var courbe := PackedVector2Array()
 var suivant := 2.2; var depuis := -1.0; var double := false; var heure := 0.0
@@ -74,6 +75,7 @@ func _ready() -> void:
 ## Show an expression, wholly or in part. Unknown names are reported.
 func exprimer(nom: String, force := 1.0) -> void:
 	if not EXPRESSIONS.has(nom): push_error("expression inconnue : " + nom); return
+	humeur = nom
 	for i in CLES.size():
 		var calme: float = REPOS.get(CLES[i], 0.0); but[i] = lerpf(calme, EXPRESSIONS[nom].get(CLES[i], calme), force)
 func immediat() -> void: etat = but.duplicate()

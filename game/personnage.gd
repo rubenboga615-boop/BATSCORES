@@ -29,6 +29,7 @@ func _ready() -> void:
 				visage.maille = m; visage.surface = i; visage.proche = v; visage.loin = s; visage.peaux = [v, t, b]
 	if visage.maille: visage.peaux.append_array(cedent); os.add_child(visage)
 	else: visage.free(); visage = null
+	if os.find_bone("tail_0") >= 0: var queue := Queue.new(); queue.allure = allure; queue.visage = visage; queue.name = "Queue"; os.add_child(queue)
 	vent = Vent.new(); vent.visage = visage
 	# Skirt and sleeves are solved by ThreadFit's engine (threadfit/) where its extension is there; without it by the plainer skirt, and the sleeves lie on her arms.
 	if ClassDB.class_exists("Etoffe") and FileAccess.file_exists("res://jupe.bytes"):

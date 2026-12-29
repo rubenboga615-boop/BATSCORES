@@ -32,6 +32,8 @@ export type Swing = {
     over?: string[];
     /** One-sided stops for the hair down her back, in metres along the chest's forward axis, one per joint. */
     guide?: { depth: number[] };
+    /** How much of a deep bow of the head this does not follow, because it hangs: 0 none, 1 all of it. */
+    hang?: number;
     /**
      * For the locks that hang down before her and lie on her chest. `on` is what they lie on. Then for each joint: `hold`, whether it keeps its place on her
      * chest (1) or goes with her head (0); `loose`, how far it may come off what it lies on; and `aside`, how far it may slide to either side, in metres. */
@@ -112,7 +114,7 @@ const q = new Quaternion();
 const above = new Quaternion();
 const held = new Quaternion();
 const combed = new Quaternion();
-const arc = new Quaternion();
+const arc = new Quaternion(), plumb = new Quaternion(), borne = new Quaternion();
 const from = new Vector3();
 const to = new Vector3();
 const placed = new Quaternion();
@@ -263,11 +265,21 @@ export class Springs {
             if (w.guide !== undefined) { combed.copy(above); }
             // The pull of true down, less the down it was made with, turned along with the body.
             down.copy(DOWN).applyQuaternion(held.copy(above).multiply(k.upright)).sub(DOWN).multiplyScalar(-w.weight);
+            // Turns what hangs back upright, one share at every joint. A head that only nods or walks is left alone.
+            plumb.identity();
+            if (w.hang !== undefined) {
+                here.copy(DOWN).applyQuaternion(held.copy(above).multiply(k.upright)).normalize();
+                arc.setFromUnitVectors(here, dir.copy(DOWN).normalize());
+                const tilt = Math.acos(Math.max(-1, Math.min(1, here.dot(dir))));
+                if (tilt > 0.2) { plumb.slerp(arc, w.hang * (tilt - 0.2) / tilt * Math.min(1, 2 / n)); }
+            }
             k.bones[0].getWorldPosition(base).sub(feet);
             const laid = w.inside !== undefined || w.over !== undefined;
             if (laid) { this.feel(k, w.inside ?? [], feet); }
             for (let i = 0; i < n; i++) {
                 const x = k.at[i], v = k.speed[i], tip = n === 1 ? 1 : i / (n - 1), stiff = w.stiff + (w.loose - w.stiff) * tip, free = 0.35 + 0.65 * tip, r = k.length[i];
+                borne.copy(above);
+                if (w.hang !== undefined && i * 2 < n) { above.premultiply(plumb); combed.premultiply(plumb); }
                 held.copy(above).multiply(k.rest[i]);
                 // A bend over the collar should not send the whole length straight out. More than this at her back, and it hangs stiff.
                 if (w.guide !== undefined) { held.slerp(combed.multiply(k.rest[i]), 0.10); }
@@ -313,7 +325,7 @@ export class Springs {
                 arc.setFromUnitVectors(dir, here);
                 q.copy(arc).multiply(held);
                 if (!laid) {
-                    k.bones[i].quaternion.copy(above.invert()).multiply(q);
+                    k.bones[i].quaternion.copy(borne.invert()).multiply(q);
                 } else {
                     // It swings as if nothing were inside it. Only what is drawn is lifted, so the limbs never shake it.
                     lifted.setFromAxisAngle(hinge, this.lay(k, i, dt)).multiply(q);
