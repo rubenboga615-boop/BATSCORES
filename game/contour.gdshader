@@ -4,7 +4,7 @@ render_mode unshaded, cull_front, shadows_disabled;
 uniform sampler2D paint : source_color, filter_linear_mipmap, repeat_disable;
 uniform float width = 1.7;
 // Metres it stands back from the eye, so that the lining of thin cloth never shows its ink through the cloth.
-uniform float recul = 0.005;
+uniform float recul = 0.005; uniform float retrait = 0.0;
 uniform float cheveux = 0.0; uniform float uSide = 0.0; uniform vec3 uAhead = vec3(0.0, 0.0, 0.001); uniform vec3 oeil;
 // Seen from the side her near cheek goes back, and the hair before it with it.
 vec3 cede(vec3 at, vec2 strand, float held) {
@@ -24,7 +24,7 @@ void vertex() {
 	float out_ = clamp(pixel * width, 0.0004, 0.006);
 	v.xy += n.xy / max(0.25, length(n.xy)) * out_;
 	// The wider the line, the further back it lies, or it would come through in folds.
-	v += (flat_view ? vec3(0.0, 0.0, -1.0) : normalize(v)) * max(recul, out_ * 2.2);
+	v += (flat_view ? vec3(0.0, 0.0, -1.0) : normalize(v)) * (max(recul, out_ * 2.2) + retrait * smoothstep(0.35, 0.60, VERTEX.y));
 	VERTEX = (inverse(MODELVIEW_MATRIX) * vec4(v, 1.0)).xyz;
 }
 void fragment() {

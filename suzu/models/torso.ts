@@ -58,9 +58,11 @@ export async function buildTorso(rig: Rig, fig: Figure, to: Sculpt): Promise<voi
         const whole = await carve(fig.body, new Vector3().fromArray(lo), new Vector3().fromArray(hi), cell);
         const bare = cut(whole, (x, y, z) => {
             const arm = fig.arm(x, y, z), glove = arm.gap < 0.010 ? wrist - CUFF + 0.010 - arm.down : 1;
+            // Inside the sleeves she has no skin: nothing can come through the cloth where there is nothing.
+            const dressed = arm.gap < 0.012 ? Math.max(0.148 - arm.down, arm.down - 0.350) : 1;
             // It goes on under the cloth, furthest below the arm, where the two part when she reaches forward.
             const lap = mix(0.0075, 0.030, smoothstep(1.330, 1.300, y));
-            return Math.min(glove, Math.max(lap - armhole(x, y, z), bottom(z) + 0.012 - y, y - collar(z) + 0.012));
+            return Math.min(glove, dressed, Math.max(lap - armhole(x, y, z), bottom(z) + 0.012 - y, y - collar(z) + 0.012));
         }).left;
         for (let i = 0; i < bare.position.length; i += 3) {
             const [x, y, z] = bare.position.slice(i, i + 3), by = sunk(x, y, z);

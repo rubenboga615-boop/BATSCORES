@@ -53,8 +53,8 @@ func appui(q: String) -> void:
 			var r := rebord()
 			if r: grimper(r)
 			else: etat = "libre"; suzu.allure.fin_geste(0.1); pilote.sauter()
-		"coup": frappe = 1 - frappe; geste(["Punch_Left", "Punch_Right"][frappe], 0.05, 0.22); montrer("determination", 1.6)
-		"pied": geste("Kick", 0.06, 0.25); montrer("determination", 1.3)
+		"coup": frappe = 1 - frappe; geste(["Punch_Left", "Punch_Right"][frappe], 0.10, 0.25, 1.2); montrer("determination", 1.6)
+		"pied": geste("Kick", 0.12, 0.28, 1.25); montrer("determination", 1.3)
 		"esquive": geste("Dash", 0.05, 0.25); etat = "esquive"; var v := voulu(); if v.length() > 0.2: corps.rotation.y = atan2(v.x, v.z)
 		"action": agir()
 		"geste:parler": parle = 5.0; montrer("sourire", 5.0)
@@ -65,7 +65,7 @@ func appui(q: String) -> void:
 		"geste:Bow": geste("Bow", 0.2, 0.3); montrer("sourire", 3.0)
 		"geste:Cheer": geste("Cheer", 0.12, 0.3); montrer("rire", 2.4)
 		"geste:Idle_Look": geste("Idle_Look", 0.3, 0.4)
-func geste(nom: String, a: float, b: float) -> void: etat = "geste"; t = 0.0; touche = false; suzu.allure.geste(nom, a, b); clips = {"nom": nom, "long": suzu.allure.geste_long}
+func geste(nom: String, a: float, b: float, vite := 1.0) -> void: etat = "geste"; t = 0.0; touche = false; suzu.allure.geste(nom, a, b, vite); clips = {"nom": nom, "long": suzu.allure.geste_long}
 func agir() -> void:
 	banc = banc_proche(); if banc: asseoir(); return
 	var p := porte_proche(); if p: var d: Vector3 = p.noeud.global_transform * p.centre - corps.global_position; corps.rotation.y = atan2(d.x, d.z); geste("Reach", 0.12, 0.3); clips.porte = p
@@ -96,15 +96,15 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		KEY_SHIFT: ui.courir = not ui.courir; ui.queue_redraw()
 
 func _physics_process(dt: float) -> void:
-	t += dt; var m := voulu(); var al := suzu.allure; var p := corps.global_position
+	terrain.pres = corps.global_position; terrain.marge = 0.62 if etat == "geste" and clips.nom == "Kick" and t < 0.9 else 0.30; t += dt; var m := voulu(); var al := suzu.allure; var p := corps.global_position
 	match etat:
 		"libre", "geste", "danse":
 			if etat == "danse" and m != Vector3.ZERO: etat = "libre"; al.fin_geste(0.25); montrer("sourire", 1.5)
 			if etat == "geste":
-				if not touche and t > (0.30 if clips.nom == "Kick" else 0.21): touche = true; impact()
+				if not touche and t > {"Kick": 0.54, "Punch_Left": 0.33, "Punch_Right": 0.35}.get(clips.nom, 0.21): touche = true; impact()
 				if t > clips.long - 0.2 or (m != Vector3.ZERO and t > clips.long * 0.6): etat = "libre"; al.fin_geste(0.25)
 			pilote.vers = m if etat == "libre" else Vector3.ZERO
-			var f := m.length(); pilote.allure = (7.0 if ui.courir else 4.4) if f > 0.72 else 1.45 / maxf(f, 0.35) * (0.55 + 0.6 * f)
+			var f := m.length(); pilote.allure = (5.0 if ui.courir else 3.4) if f > 0.72 else 1.6 / maxf(f, 0.35) * (0.55 + 0.6 * f)
 			# On the beam she balances; against a crate she pushes.
 			var b := terrain.poutre.grow(0.02); var sur := b.position.x < p.x and p.x < b.end.x and absf(p.z - b.get_center().z) < 0.3 and absf(p.y - b.end.y) < 0.12
 			pousse = maxf(0.0, pousse - dt)

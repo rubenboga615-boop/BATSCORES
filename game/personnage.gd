@@ -20,8 +20,8 @@ func _ready() -> void:
 	for m: MeshInstance3D in corps.find_children("*", "MeshInstance3D", true, false):
 		for i in m.mesh.get_surface_count():
 			var d := m.mesh.surface_get_material(i) as BaseMaterial3D; var s := ShaderMaterial.new(); s.shader = _manga; var au_visage := d.resource_name.ends_with("_Face")
-			s.set_shader_parameter("paint", d.albedo_texture); s.set_shader_parameter("face", 1.0 if au_visage else 0.0); s.set_shader_parameter("skin", 1.0 if d.resource_name.ends_with("_Torso") else 0.0)
-			if contour: var c := ShaderMaterial.new(); c.shader = _trait; c.set_shader_parameter("paint", d.albedo_texture); c.set_shader_parameter("width", 1.1 if au_visage else (1.25 if d.resource_name.ends_with("_Hair") else 1.7)); s.next_pass = c
+			s.set_shader_parameter("paint", d.albedo_texture); var retrait := 0.04 if d.resource_name.ends_with("_Legs") else 0.0; s.set_shader_parameter("retrait", retrait); s.set_shader_parameter("face", 1.0 if au_visage else 0.0); s.set_shader_parameter("skin", 1.0 if d.resource_name.ends_with("_Torso") else 0.0)
+			if contour: var c := ShaderMaterial.new(); c.shader = _trait; c.set_shader_parameter("paint", d.albedo_texture); c.set_shader_parameter("recul", 0.014 if d.resource_name.ends_with("_Coat") else 0.012 if d.resource_name.ends_with("_Hair") else 0.005); c.set_shader_parameter("retrait", retrait); c.set_shader_parameter("width", 1.1 if au_visage else (1.25 if d.resource_name.ends_with("_Hair") else 1.7)); s.next_pass = c
 			m.set_surface_override_material(i, s)
 			if d.resource_name.ends_with("_Hair"): for h: ShaderMaterial in ([s, s.next_pass] if contour else [s]): h.set_shader_parameter("cheveux", 1.0); cedent.append(h)
 			if au_visage and m.mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_CUSTOM0:
@@ -29,11 +29,12 @@ func _ready() -> void:
 				visage.maille = m; visage.surface = i; visage.proche = v; visage.loin = s; visage.peaux = [v, t, b]
 	if visage.maille: visage.peaux.append_array(cedent); os.add_child(visage)
 	else: visage.free(); visage = null
-	if os.find_bone("skirt0_0") >= 0: jupe = Jupe.new(); os.add_child(jupe)
-	vent = Vent.new()
-	if jupe: vent.tissus.append(jupe)
-	for c: String in ["l", "r"]:
-		if os.find_bone("sleeve_%s0_0" % c) >= 0: var s := Jupe.manche(c); os.add_child(s); vent.tissus.append(s)
+	vent = Vent.new(); vent.visage = visage
+	# Skirt and sleeves are solved by ThreadFit's engine (threadfit/) where its extension is there; without it by the plainer skirt, and the sleeves lie on her arms.
+	if ClassDB.class_exists("Etoffe") and FileAccess.file_exists("res://jupe.bytes"):
+		for q: Array in [["jupe", false, "l"], ["manche_l", true, "l"], ["manche_r", true, "r"]]:
+			var e: SkeletonModifier3D = ClassDB.instantiate("Etoffe"); e.set("donnees", FileAccess.get_file_as_bytes("res://%s.bytes" % q[0])); e.set("manche", q[1]); e.set("cote", q[2]); e.name = String(q[0]).to_pascal_case(); os.add_child(e); vent.etoffes.append(e)
+	elif os.find_bone("skirt0_0") >= 0: jupe = Jupe.new(); os.add_child(jupe); vent.tissus.append(jupe)
 	os.add_child(vent)
 
 func jouer(nom: String) -> void: anim.play(nom)

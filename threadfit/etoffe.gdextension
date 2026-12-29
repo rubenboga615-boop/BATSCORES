@@ -1,0 +1,6 @@
+[configuration]
+entry_symbol = "etoffe_init"
+compatibility_minimum = "4.5"
+[libraries]
+linux.x86_64 = "etoffe.linux.so"
+web.wasm32 = "etoffe.web.wasm"

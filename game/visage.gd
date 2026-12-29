@@ -33,6 +33,8 @@ var peaux: Array[ShaderMaterial] = []  # the face, its ink line, then all that g
 var maille: MeshInstance3D; var surface := 0; var proche: Material; var loin: Material
 var clignements := true
 var cible: Variant = null
+## How she bends her head beyond what the clip does; her hair hangs by it (vent.gd).
+var incline := Quaternion.IDENTITY
 var tete := -1; var cou := -1; var repos: Basis
 var but := PackedFloat32Array(); var etat := PackedFloat32Array(); var courbe := PackedVector2Array()
 var suivant := 2.2; var depuis := -1.0; var double := false; var heure := 0.0
@@ -123,6 +125,7 @@ func _process_modification_with_delta(dt: float) -> void:
 		voulu = Vector2(atan2(d.x, d.z), atan2(d.y, Vector2(d.x, d.z).length()))
 		if absf(voulu.x) > 2.2: voulu = Vector2.ZERO # behind her: she gives up
 	var limite := deg_to_rad(tour_max); var tete_v := Vector2(clampf(voulu.x * 0.75, -limite, limite), clampf(voulu.y * 0.6, -0.45, 0.45))
+	var clip := pose.basis.get_rotation_quaternion(); incline = Quaternion.IDENTITY
 	tourne = tourne.lerp(tete_v, 1.0 - exp(-dt * 7.0))
 	if tourne.length_squared() > 1.0e-6:
 		for paire: Array in [[cou, 0.4], [tete, 0.6]]:
@@ -131,6 +134,7 @@ func _process_modification_with_delta(dt: float) -> void:
 			var q := Quaternion(axe.y.normalized(), tourne.x * paire[1]) * Quaternion(axe.x.normalized(), -tourne.y * paire[1])
 			k.set_bone_global_pose(paire[0], Transform3D(Basis(q) * g.basis, g.origin))
 		pose = k.get_bone_global_pose(tete)
+		incline = Quaternion(Vector3.UP, (pose.basis.get_rotation_quaternion() * clip.inverse()) * Vector3.UP)
 	# Far away nothing of this is seen.
 	var plat := cam.projection == Camera3D.PROJECTION_ORTHOGONAL; var tete_m := monde * pose.origin; var vers := cam.global_basis.z if plat else (cam.global_position - tete_m)
 	var pres := plat or vers.length() < portee

@@ -1,7 +1,7 @@
 """python3 web.py <exported folder> <site folder>: packs the web export and makes it lie down on a phone held upright."""
 import gzip, json, os, re, sys
 a, b = sys.argv[1:]; os.makedirs(b, exist_ok=True); t = {}
-for n, m in (("index.wasm", "moteur.bin"), ("index.pck", "jeu.bin")):
+for n, m in (("index.wasm", "moteur.bin"), ("index.side.wasm", "corps.bin"), ("etoffe.web.wasm", "etoffe.bin"), ("index.pck", "jeu.bin")):
     d = gzip.compress(open(f"{a}/{n}", "rb").read(), 9); open(f"{b}/{m}", "wb").write(d); t[m] = len(d)
 for n in ("index.audio.worklet.js", "index.audio.position.worklet.js"): open(f"{b}/{n}", "w").write(open(f"{a}/{n}").read())
 s = open(f"{a}/index.js").read()

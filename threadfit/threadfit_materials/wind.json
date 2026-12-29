@@ -1,0 +1,27 @@
+{
+  "schema": "threadfit.wind.v1",
+  "family": "wind-1",
+  "nominalMax": 13.8,
+  "instantMax": 18,
+  "defaultSpeed": 2.4,
+  "intensity": 0.16,
+  "seed": 2743,
+  "free": {
+    "gain": 1.28,
+    "incidence": 0.35,
+    "substeps": 8
+  },
+  "worn": {
+    "gain": 1.38,
+    "incidence": 0.37,
+    "substeps": 4
+  },
+  "legacy": {
+    "gain": 1,
+    "incidence": 0
+  },
+  "params": {
+    "stepHz": 60,
+    "rho": 1.2
+  }
+}

@@ -3,6 +3,7 @@ import { setAnimationMarkers } from "clay";
 import { ALL, ANKLE, BALL, Body, DEG, Figure, Foot, HIP, HIP_AHEAD, Hand, TORSO, UPPER, ankleOf, mix, through, wave } from "./poser";
 import { footfall, poses } from "./gait";
 import { GAITS } from "./gaits";
+import { REAL, realClips } from "./real";
 import { Rig, SHIN, THIGH } from "./rig";
 import { BEAT, DESK } from "../src/player/measures";
 
@@ -325,5 +326,6 @@ export async function pilotClips(rig: Rig): Promise<AnimationClip[]> {
     // A hand goes out to a door.
     const door = mirror(H([0.140, 1.080, 0.480], [0.05, 0.1, 1], [-1, -0.2, 0], [0.8, -0.6, -0.2], 0.30));
     clips.push(await her.clip("Reach", 1.00, 60, false, ALL, keyed([{ t: 0, ...calm }, { ...calm, t: 0.32, chest: [6, 14, 0], head: [6, -4, 0], right: door, hips: [0, -0.010, 0.030] }, { ...calm, t: 0.50, chest: [9, 20, 0], head: [4, -4, 0], right: { ...door, p: [-0.140, 1.080, 0.545] }, hips: [0, -0.014, 0.045] }, { t: 0.90, ...calm }, { t: 1.00, ...calm }]), true));
-    return clips;
+    // What was filmed takes the place of what was thought up.
+    return [...clips.filter((c: AnimationClip) => !(c.name in REAL)), ...await realClips(her)];
 }

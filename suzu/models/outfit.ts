@@ -13,8 +13,8 @@ export const TEAL = new Color(0x1f7f7c), LINING = new Color(0xe9d9c4), RED = new
 /* ---------- the skirt ---------- */
 
 /** Pleats, the net of bones that carries them, and how finely it is meshed. */
-export const CHAINS = 20, ACROSS = 220, DOWN = 26;
-const PLEATS = 22, WAIST = 0.992, HEM = 0.690, JOINTS = [0.962, 0.895, 0.828, 0.760, 0.688];
+export const CHAINS = 22, ACROSS = 220, DOWN = 26;
+const PLEATS = 22, WAIST = 0.992, HEM = 0.690, JOINTS = [0.962, 0.916, 0.870, 0.824, 0.778, 0.733, 0.688];
 export const ROWS = JOINTS.length;
 /** Height, and how far the skirt stands off her waist there. */
 const FLARE = [[0.680, 0.112], [0.760, 0.088], [0.840, 0.060], [0.900, 0.038], [0.950, 0.027], [0.992, 0.011]];
@@ -39,7 +39,7 @@ const BACK = 1.050, WIDE = 0.098, TAIL = 0.150;
 function knot(fig: Figure) { const at = rim(Math.PI, BACK, 0.0185, fig.core), face = new Vector3(0, 0.10, -1).normalize(), up = new Vector3(0, 1, 0), over = new Vector3().crossVectors(up, face).normalize(); return (x: number, y: number, z: number): Vector3 => at.clone().addScaledVector(over, x).addScaledVector(up, y).addScaledVector(face, z); }
 export function looseChains(rig: Rig): Chain[] {
     const fig = figureOf(rig), out: Chain[] = [], k = knot(fig), front = rim(0, 1.036, 0.0155, fig.core);
-    for (const side of [1, -1]) { const { at } = arm(fig, side); for (let i = 0; i < CUFF; i++) { const tag = side > 0 ? "_l" : "_r"; out.push({ name: `sleeve${tag}${i}`, parent: "lowerarm" + tag, points: CUFFS.map((d) => at(i / CUFF * TAU, d)) }); } }
+    for (const side of [1, -1]) { const { at } = arm(fig, side); const tag = side > 0 ? "_l" : "_r"; CUFFS.forEach((d, k) => { for (let i = 0; i < CUFF; i++) { out.push({ name: `net${tag}_${k}_${i}`, parent: (d < fig.shoulder.distanceTo(fig.elbow) ? "upperarm" : "lowerarm") + tag, points: [at(i / CUFF * TAU, d)] }); } }); }
     [1, -1].forEach((s, i) => {
         out.push({ name: "bow" + i, parent: "spine_01", points: [k(s * 0.012, 0.004, 0.006), k(s * WIDE * 0.6, WIDE * 0.20, 0.014), k(s * WIDE * 1.12, WIDE * 0.10, 0.002)] });
         out.push({ name: "bowtail" + i, parent: "spine_01", points: [k(0, 0, 0.004), k(s * WIDE * 0.17, -TAIL * 0.33, WIDE * 0.10), k(s * WIDE * 0.30, -TAIL * 0.68, WIDE * 0.07), k(s * WIDE * 0.40, -TAIL, WIDE * 0.02)] });
@@ -70,8 +70,8 @@ function skirt(rig: Rig, to: Sculpt): void {
 
 // Metres down the arm, and how far the cloth stands off its middle.
 const FROM = 0.118, TILL = 0.468, SLEEVE = [[0.118, 0.0385], [0.150, 0.0430], [0.200, 0.0440], [0.260, 0.0480], [0.330, 0.0580], [0.400, 0.0700], [0.468, 0.0800]];
-/** Bones round each sleeve below the elbow, and where down the arm their joints lie. */
-export const CUFF = 6; const CUFFS = [0.262, 0.332, 0.402, 0.466];
+/** Each sleeve hangs on a net: this many knots round, in rows this far down the arm. The knots above the elbow are carried by the upper arm, the others by the forearm, and in the game the cloth engine moves them all. */
+export const CUFF = 12; const CUFFS = [0.118, 0.155, 0.192, 0.226, 0.258, 0.296, 0.350, 0.409, 0.466];
 function arm(fig: Figure, side: number) {
     const flat = new Vector3(side, 1, 1), a = fig.shoulder.clone().multiply(flat), b = fig.elbow.clone().multiply(flat), c = fig.wrist.clone().multiply(flat), UP = a.distanceTo(b);
     const dir1 = b.clone().sub(a).normalize(), dir2 = c.clone().sub(b).normalize(), out = new Vector3(side, 0, 0).addScaledVector(dir1, -dir1.x * side).normalize(), ahead = new Vector3().crossVectors(dir1, out).multiplyScalar(side).normalize();
@@ -86,17 +86,16 @@ function arm(fig: Figure, side: number) {
     return { at, UP, out, dir1 };
 }
 function sleeve(rig: Rig, fig: Figure, to: Sculpt, side: number): void {
-    const { at, UP, out, dir1 } = arm(fig, side), tag = side > 0 ? "_l" : "_r", upper = rig.id.get("upperarm" + tag)!, lower = rig.id.get("lowerarm" + tag)!, NU = 72, NV = 36;
-    const bones = Array.from({ length: CUFF }, (_v, i) => CUFFS.map((_d, k) => rig.id.get(`sleeve${tag}${i}_${k}`)!));
+    const { at, out, dir1 } = arm(fig, side), tag = side > 0 ? "_l" : "_r", upper = rig.id.get("upperarm" + tag)!, NU = 72, NV = 44;
+    const bones = Array.from({ length: CUFF }, (_v, i) => CUFFS.map((_d, k) => rig.id.get(`net${tag}_${k}_${i}_0`)!));
     const hang: Hang = (_x, _y, _z, u, v, load) => {
-        const d = mix(TILL, FROM, v), bent = smoothstep(UP - 0.045, UP + 0.045, d), free = smoothstep(0.245, 0.315, d), c = u * CUFF, i = Math.floor(c) % CUFF, f = c - Math.floor(c);
-        load.add(upper, 1 - bent); load.add(lower, bent * (1 - free));
-        const row = d < CUFFS[1] ? 0 : d < CUFFS[2] ? 1 : 2, g = row === 2 ? 0 : clamp((d - CUFFS[row]) / (CUFFS[row + 1] - CUFFS[row]), 0, 1);
-        const past = smoothstep(0.55, 1, g);
-        for (const [k, s] of [[i, 1 - f], [(i + 1) % CUFF, f]]) { load.add(bones[k][row], bent * free * s * (1 - past)); if (past > 0) { load.add(bones[k][row + 1], bent * free * s * past); } }
+        const d = mix(TILL, FROM, v), c = u * CUFF, i = Math.floor(c) % CUFF, f = c - Math.floor(c);
+        let row = 0; while (row < CUFFS.length - 2 && d > CUFFS[row + 1]) { row++; }
+        const g = clamp((d - CUFFS[row]) / (CUFFS[row + 1] - CUFFS[row]), 0, 1);
+        for (const [k, s] of [[i, 1 - f], [(i + 1) % CUFF, f]]) { load.add(bones[k][row], s * (1 - g)); load.add(bones[k][row + 1], s * g); }
     };
-    const made = shell(NU, NV, (u, v) => at(u * TAU, mix(TILL, FROM, v)), 0.0055, true);
-    attach(to, made, TEAL, hang, twoSided(NU, NV, (p) => { p.v = p.v * (TILL - FROM); p.u = 20 + clamp(p.u, 0.0005, 0.9995); p.a = tone(CLOTH, 0.5); }, (p) => { dye(p, LINING); p.u = -1; p.a = tone(CLOTH, 0.14); }));
+    const made = shell(NU, NV, (u, v) => at(u * TAU, mix(TILL, FROM, v)), 0.0030, true);
+    attach(to, made, TEAL, hang, twoSided(NU, NV, (p) => { p.v = p.v * (TILL - FROM); p.u = 20 + clamp(p.u, 0.0005, 0.9995); p.a = tone(CLOTH, 0.5); }, (p) => { if (mix(TILL, FROM, p.v) > 0.33) { dye(p, LINING); } else { dye(p, TEAL, 0.55); } p.u = -1; p.a = tone(CLOTH, 0.14); }));
     // A red cord ties it above, with a small bow outside.
     const ring = Array.from({ length: 14 }, (_v, i) => at(i / 14 * TAU, FROM + 0.017, 0.0010)), tie: Hang = on(upper), knot = at(Math.PI / 2 * side, FROM + 0.017, 0.004);
     attach(to, tube(ring, 56, 10, () => 0.0034, true), RED, tie, plain(CLOTH));

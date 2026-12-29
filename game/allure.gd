@@ -3,7 +3,7 @@ class_name Allure extends Node
 ## Steps are as long as the ground she covers, so that no foot slides.
 
 # clip, metres a second, seconds for two steps
-const PAS := [["Stroll", 0.75, 1.24], ["Walk", 1.45, 0.93], ["Trot", 3.0, 0.74], ["Jog", 4.4, 0.68], ["Run", 5.7, 0.63], ["Sprint", 7.0, 0.585]]
+const PAS := [["Stroll", 1.13, 1.208], ["Walk", 1.72, 0.90], ["Trot", 2.82, 0.783], ["Jog", 3.89, 0.667], ["Run", 4.04, 0.683]]
 var corps: Node3D; var arbre: AnimationTree
 ## True or false if the game knows whether she stands on the ground; null: she feels for it herself.
 var au_sol: Variant = null
@@ -97,7 +97,7 @@ func _process(dt: float) -> void:
 	arbre["parameters/pas/blend_position"] = i + f; arbre["parameters/marche/blend_amount"] = marche
 	for q in [i, i + 1]: arbre["parameters/pas/%d/temps/seek_request" % q] = phase * PAS[q][2]
 	if facon != "": (_noeud("port_clip") as AnimationNodeAnimation).animation = facon
-	_facon = move_toward(_facon, 1.0 if facon != "" else 0.0, dt * 4.0); arbre["parameters/port/blend_amount"] = smoothstep(0.0, 1.0, _facon); arbre["parameters/port_temps/seek_request"] = phase * PAS[0][2]
+	_facon = move_toward(_facon, 1.0 if facon != "" else 0.0, dt * 4.0); arbre["parameters/port/blend_amount"] = smoothstep(0.0, 1.0, _facon); arbre["parameters/port_temps/seek_request"] = phase * (lecteur.get_animation(facon).length if facon != "" else 1.24)
 	# Standing long enough she looks round.
 	calme = calme + dt if marche < 0.05 and etat == "sol" and geste_nom == "" else 0.0
 	if calme > prochain_regard: calme = 0.0; prochain_regard = 11.0 + randf() * 10.0; arbre["parameters/regard/request"] = AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE

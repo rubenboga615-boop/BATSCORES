@@ -18,7 +18,12 @@ vec3 cede(vec3 at, vec2 strand, float held) {
 	vec3 eye = normalize(oeil - at) * grown, outward = mix(cross(vec3(0.0, 1.0, 0.0), uAhead) * sign(uSide), eye, lock * smoothstep(0.0, -0.22, dot(eye, uAhead) / (grown * grown)));
 	return at + near * (outward * floor(moved / 512.0) - uAhead * mod(moved, 512.0) / 8.0);
 }
-void vertex() { VERTEX = cede(VERTEX, UV2, CUSTOM0.x); }
+// Metres her thighs stand back from the eye, along the line of sight: they stay where they are on the screen, but the skirt over them always lies on top.
+uniform float retrait = 0.0;
+void vertex() {
+	VERTEX = cede(VERTEX, UV2, CUSTOM0.x);
+	if (retrait > 0.0) { vec3 v = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; v += (PROJECTION_MATRIX[3][3] > 0.5 ? vec3(0.0, 0.0, -1.0) : normalize(v)) * retrait * smoothstep(0.35, 0.60, VERTEX.y); VERTEX = (inverse(MODELVIEW_MATRIX) * vec4(v, 1.0)).xyz; }
+}
 void fragment() {
 	// Worked out in screen colours, which is what Compatibility paints in; the other renderers want linear light.
 	vec3 c = texture(paint, UV).rgb; if (!OUTPUT_IS_SRGB) { c = pow(c, vec3(1.0 / 2.2)); }

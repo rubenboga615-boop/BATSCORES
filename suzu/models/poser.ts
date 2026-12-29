@@ -27,6 +27,9 @@ const TO_HEEL = 0.150;
 /** Under her toes: how far ahead of the ball joint, and how high above the ground when she stands. The boot turns up toward its tip, and there she rolls over it. */
 export const TREAD = [[0, 0], [0.024, 0.0006], [0.042, 0.0042], [0.0655, 0.0130]];
 
+/** One moment of a recording (motion/prendre.py): hips over the ground, turns of the trunk from standing straight, which way each limb goes. */
+export type Real = { real: Record<string, number[]>; curl: number };
+
 export const DEG = Math.PI / 180;
 const X = new Vector3(1, 0, 0);
 const Y = new Vector3(0, 1, 0);
@@ -121,7 +124,46 @@ export class Figure {
         return j;
     }
 
-    pose(body: Body): void {
+    /** A recorded moment on her own bones: directions and turns are the person's, lengths are hers, and her soles meet her own ground. */
+    private record(m: Real): void {
+        const f = m.real, q = (k: string): Quaternion => new Quaternion(f[k][0], f[k][1], f[k][2], f[k][3]).normalize(), pelvis = this.joint("pelvis"), hipL = this.joint("thigh_l"), hipR = this.joint("thigh_r");
+        pelvis.turn.copy(q("pelvis"));
+        const centre = hipL.at.clone().add(hipR.at).multiplyScalar(0.5);
+        pelvis.place.set(f.hip[0], ANKLE + f.hip[1], f.hip[2] + centre.z).sub(centre.sub(pelvis.at).applyQuaternion(pelvis.turn));
+        const trunk = ["low", "mid", "chest", "neck", "head"];
+        for (let i = 0; i < 5; i++) { const j = this.joint(TORSO[i]); j.follow(); j.turn.copy(q(trunk[i])); }
+        for (const [side, s] of [["l", 1], ["r", -1]] as [string, number][]) {
+            const thigh = this.joint("thigh_" + side), calf = this.joint("calf_" + side), ankle = this.joint("foot_" + side), ball = this.joint("ball_" + side), foot = q("foot_" + side);
+            thigh.follow();
+            const goal = thigh.place.clone().add(vec(f["ankle_" + side])), way = vec(f["ankle_" + side]).normalize(), knee = vec(f["knee_" + side]);
+            const pole = knee.addScaledVector(way, -knee.dot(way)).add(new Vector3(0, 0, 0.03).applyQuaternion(q("thigh_" + side)));
+            const ahead = new Vector3(0, 0, 1).applyQuaternion(foot), level = new Quaternion().setFromAxisAngle(Y, Math.atan2(ahead.x, ahead.z)), upright = new Vector3(0, 1, 0).applyQuaternion(foot).y;
+            // On the ground the boot lies flat unless she really stands on its toes or heel.
+            const near = 1 - ease((goal.y - ANKLE - 0.02) / 0.05), lie = near * (1 - ease((Math.acos(clamp(upright, -1, 1)) / DEG - 6) / 12));
+            foot.slerp(level, lie);
+            for (let k = 0; k < 2; k++) {
+                this.reach(thigh, calf, ankle, goal, pole, X, THIGH, SHIN);
+                ankle.turn.copy(foot); ball.follow();
+                const toe = ball.place.y - BALL, heel = ankle.place.y + new Vector3(0, -ANKLE, -0.045).applyQuaternion(foot).y, low = Math.min(toe, heel);
+                goal.y -= low < 0 ? low : low * (1 - ease((low - 0.008) / 0.030));
+                ball.turn.copy(foot).slerp(level, ahead.y < 0 ? 1 - ease((toe - 0.01) / 0.05) : 0);
+            }
+        }
+        for (const [side, s] of [["l", 1], ["r", -1]] as [string, number][]) {
+            // Her sleeves and skirt are wider than the clothes of whoever was filmed: hanging arms keep a little further off.
+            const off = (v: Vector3, by: number): Vector3 => { v.addScaledVector(new Vector3(s, 0, 0).applyQuaternion(pelvis.turn), by * Math.max(0, -v.y)); return v.normalize(); };
+            const up = off(vec(f["upper_" + side]), 0.10), fore = off(vec(f["fore_" + side]), 0.06), p = up.clone().multiplyScalar(UPPER_ARM).addScaledVector(fore, FOREARM);
+            const upper = this.shoulder(side, s, { p: p.toArray(), hung: true, fingers: [], palm: [], elbow: [], curl: 0 }), lower = this.joint("lowerarm_" + side), wrist = this.joint("hand_" + side), way = p.clone().normalize();
+            const pole = up.clone().multiplyScalar(UPPER_ARM); pole.addScaledVector(way, -pole.dot(way)).add(new Vector3(0, 0, -0.02).applyQuaternion(q("arm_" + side)));
+            const along = this.reach(upper, lower, wrist, p.add(upper.place), pole, new Vector3(0, -s, 0), UPPER_ARM, FOREARM);
+            wrist.turn.copy(lower.turn).slerp(q("hand_" + side), 0.6);
+            this.twist(lower, wrist, along);
+            this.fingers(side, openPose(s, m.curl));
+        }
+    }
+
+    pose(body: Body | Real): void {
+        if ("real" in body) { this.record(body); return; }
         const pelvis = this.joint("pelvis"), chest = turned(body.chest), head = turned(body.head);
         pelvis.turn.copy(turned(body.pelvis));
         pelvis.place.copy(pelvis.at).add(vec(body.hips));
@@ -211,7 +253,7 @@ export class Figure {
     /**
      * A clip of `names`, posed `fps` times a second. A loop ends exactly as it starts.
      */
-    async clip(name: string, duration: number, fps: number, loop: boolean, names: string[], at: (t: number) => Body, hold = false): Promise<AnimationClip> {
+    async clip(name: string, duration: number, fps: number, loop: boolean, names: string[], at: (t: number) => Body | Real, hold = false): Promise<AnimationClip> {
         const frames = Math.round(duration * fps), times: number[] = [], values: number[][] = names.map((): number[] => []), hips: number[] = [];
         const pelvis = this.joint("pelvis"), root = this.joint("root"), back = root.rest.clone().invert(), local = new Quaternion(), p = new Vector3();
         this.short = 0;

@@ -1,0 +1,329 @@
+{
+  "schema": "threadfit.materials.v1",
+  "version": "1.0.0",
+  "units": "m, s, kg, gsm = g/m²",
+  "notes": "游戏用等效参数。free_gap_mm 是独立布片与碰撞体的间隙建议。角色上的间隙、固定区和活动余量由服装提供。visual_mm 仅用于外观。",
+  "materials": [
+    {
+      "id": "gauze",
+      "name": "轻纱",
+      "aliases": [
+        "纱",
+        "薄纱",
+        "轻薄纱",
+        "chiffon"
+      ],
+      "feel": "轻透、易扬起",
+      "use": "罩衫、披帛、轻薄袖口",
+      "physics": {
+        "gsm": 42,
+        "air": 0.137,
+        "tangent": 0.075,
+        "return_k": 6.8,
+        "damping": 3.4,
+        "friction": 0.24,
+        "preload": 0.9,
+        "free_gap_mm": 5.0,
+        "compliance": {
+          "warp": 0.042,
+          "weft": 0.066,
+          "shear": 0.262,
+          "bend": 0.65
+        }
+      },
+      "surface": {
+        "color": "#78a8a4",
+        "weave": "voile",
+        "visual_mm": 0.14,
+        "sheen": 0.18,
+        "opacity": 0.66,
+        "pitch_mm": 1.3
+      }
+    },
+    {
+      "id": "silk",
+      "name": "真丝",
+      "aliases": [
+        "丝绸",
+        "绸缎",
+        "丝缎"
+      ],
+      "feel": "柔滑、有光泽",
+      "use": "长裙、绸带、宽袖",
+      "physics": {
+        "gsm": 72,
+        "air": 0.219,
+        "tangent": 0.046,
+        "return_k": 10.6,
+        "damping": 4.55,
+        "friction": 0.14,
+        "preload": 0.94,
+        "free_gap_mm": 5.0,
+        "compliance": {
+          "warp": 0.028,
+          "weft": 0.043,
+          "shear": 0.218,
+          "bend": 0.46
+        }
+      },
+      "surface": {
+        "color": "#b6513c",
+        "weave": "satin",
+        "visual_mm": 0.2,
+        "sheen": 0.69,
+        "opacity": 1.0,
+        "pitch_mm": 1.33
+      }
+    },
+    {
+      "id": "cotton",
+      "name": "普通棉布",
+      "aliases": [
+        "棉布",
+        "棉",
+        "平纹棉布"
+      ],
+      "feel": "原版平挂布样",
+      "use": "常服、衬衫、贴身衣片",
+      "physics": {
+        "gsm": 115,
+        "air": 0.29,
+        "tangent": 0.05,
+        "return_k": 16.0,
+        "damping": 5.8,
+        "friction": 0.16,
+        "preload": 1.0,
+        "free_gap_mm": 5.0,
+        "compliance": {
+          "warp": 0.0225,
+          "weft": 0.039,
+          "shear": 0.12,
+          "bend": 0.182
+        }
+      },
+      "surface": {
+        "color": "#ca9460",
+        "weave": "plain",
+        "visual_mm": 0.41,
+        "sheen": 0.085,
+        "opacity": 1.0,
+        "pitch_mm": 1.8
+      }
+    },
+    {
+      "id": "linen",
+      "name": "粗麻布",
+      "aliases": [
+        "麻布",
+        "亚麻",
+        "粗麻",
+        "hemp"
+      ],
+      "feel": "粗纺、折痕较硬",
+      "use": "围裙、麻衣、布袋",
+      "physics": {
+        "gsm": 214,
+        "air": 0.261,
+        "tangent": 0.068,
+        "return_k": 25.5,
+        "damping": 7.6,
+        "friction": 0.45,
+        "preload": 1.03,
+        "free_gap_mm": 5.0,
+        "compliance": {
+          "warp": 0.014,
+          "weft": 0.023,
+          "shear": 0.078,
+          "bend": 0.109
+        }
+      },
+      "surface": {
+        "color": "#a3855c",
+        "weave": "linen",
+        "visual_mm": 0.79,
+        "sheen": 0.04,
+        "opacity": 1.0,
+        "pitch_mm": 3.2
+      }
+    },
+    {
+      "id": "denim",
+      "name": "牛仔布",
+      "aliases": [
+        "牛仔",
+        "牛仔面料"
+      ],
+      "feel": "斜纹、挺括",
+      "use": "外套、裤腿、工装",
+      "physics": {
+        "gsm": 352,
+        "air": 0.329,
+        "tangent": 0.08,
+        "return_k": 36.0,
+        "damping": 9.0,
+        "friction": 0.42,
+        "preload": 1.05,
+        "free_gap_mm": 5.0,
+        "compliance": {
+          "warp": 0.0095,
+          "weft": 0.016,
+          "shear": 0.051,
+          "bend": 0.078
+        }
+      },
+      "surface": {
+        "color": "#425f82",
+        "weave": "twill",
+        "visual_mm": 0.94,
+        "sheen": 0.1,
+        "opacity": 1.0,
+        "pitch_mm": 2.25
+      }
+    },
+    {
+      "id": "winter",
+      "name": "厚冬衣",
+      "aliases": [
+        "冬衣",
+        "冬装",
+        "厚外套",
+        "厚棉衣",
+        "大衣"
+      ],
+      "feel": "蓬厚、回弹小",
+      "use": "冬袄外层、厚披风",
+      "physics": {
+        "gsm": 488,
+        "air": 0.368,
+        "tangent": 0.094,
+        "return_k": 43.0,
+        "damping": 12.2,
+        "friction": 0.53,
+        "preload": 1.09,
+        "free_gap_mm": 6.3,
+        "compliance": {
+          "warp": 0.012,
+          "weft": 0.018,
+          "shear": 0.057,
+          "bend": 0.066
+        }
+      },
+      "surface": {
+        "color": "#6d555e",
+        "weave": "wool",
+        "visual_mm": 3.6,
+        "sheen": 0.1,
+        "opacity": 1.0,
+        "pitch_mm": 2.75
+      }
+    },
+    {
+      "id": "sheet",
+      "name": "床单",
+      "aliases": [
+        "床单布",
+        "棉床单",
+        "bedsheet"
+      ],
+      "feel": "平滑、易舒展",
+      "use": "床笠、晒衣、薄罩布",
+      "physics": {
+        "gsm": 150,
+        "air": 0.29,
+        "tangent": 0.055,
+        "return_k": 13.35,
+        "damping": 6.65,
+        "friction": 0.3,
+        "preload": 1.0,
+        "free_gap_mm": 5.0,
+        "compliance": {
+          "warp": 0.025,
+          "weft": 0.04,
+          "shear": 0.153,
+          "bend": 0.3
+        }
+      },
+      "surface": {
+        "color": "#98adc8",
+        "weave": "percale",
+        "visual_mm": 0.46,
+        "sheen": 0.105,
+        "opacity": 1.0,
+        "pitch_mm": 1.65
+      }
+    },
+    {
+      "id": "quilt",
+      "name": "薄被",
+      "aliases": [
+        "薄棉被",
+        "夏凉被",
+        "夏被",
+        "summer_quilt"
+      ],
+      "feel": "薄绗缝、缓慢起伏",
+      "use": "轻被、夹层披毯",
+      "physics": {
+        "gsm": 610,
+        "air": 0.407,
+        "tangent": 0.096,
+        "return_k": 23.0,
+        "damping": 10.0,
+        "friction": 0.48,
+        "preload": 1.1,
+        "free_gap_mm": 10.0,
+        "compliance": {
+          "warp": 0.013,
+          "weft": 0.021,
+          "shear": 0.085,
+          "bend": 0.112
+        }
+      },
+      "surface": {
+        "color": "#bd897d",
+        "weave": "quilt",
+        "visual_mm": 9.0,
+        "sheen": 0.065,
+        "opacity": 1.0,
+        "pitch_mm": 2.1
+      }
+    },
+    {
+      "id": "comforter",
+      "name": "厚棉被",
+      "aliases": [
+        "冬被",
+        "棉被",
+        "厚被",
+        "厚被子",
+        "duvet"
+      ],
+      "feel": "厚绗缝、沉重",
+      "use": "冬被、厚铺盖",
+      "physics": {
+        "gsm": 1240,
+        "air": 0.48,
+        "tangent": 0.115,
+        "return_k": 32.0,
+        "damping": 14.2,
+        "friction": 0.55,
+        "preload": 1.18,
+        "free_gap_mm": 22.0,
+        "compliance": {
+          "warp": 0.0075,
+          "weft": 0.01,
+          "shear": 0.038,
+          "bend": 0.044
+        }
+      },
+      "surface": {
+        "color": "#698377",
+        "weave": "loft",
+        "visual_mm": 28.0,
+        "sheen": 0.05,
+        "opacity": 1.0,
+        "pitch_mm": 2.9
+      }
+    }
+  ]
+}

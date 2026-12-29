@@ -2,7 +2,7 @@ class_name Terrain extends Node3D
 ## Builds the place from terrain.json (schema atelier-terrain/1) and maison.glb, in her drawn style, with everything she can use in it.
 ## Layers: 1 what stands still, 2 what moves, 8 the hulls round what moves, which only she feels.
 var donnees: Dictionary; var bancs: Array[Node3D] = []; var caisses: Array[RigidBody3D] = []; var ballon: RigidBody3D; var sac: Node3D; var portes: Array[Dictionary] = []; var poutre := AABB()
-var sac_a := Vector2.ZERO; var sac_v := Vector2.ZERO; var coques := {}; var _mats := {}
+var sac_a := Vector2.ZERO; var sac_v := Vector2.ZERO; var pres := Vector3(1e6, 0, 0); var marge := 0.30; var sac_l := 1.0; var sac_r := 0.2; var coques := {}; var _mats := {}
 static var DECOR: Shader = preload("decor.gdshader")
 
 func v(a: Array) -> Vector3: return Vector3(a[0], a[1], a[2])
@@ -62,7 +62,7 @@ func _ready() -> void:
 	var k0: Dictionary = donnees.sacs[0]; sac = Node3D.new(); sac.position = Vector3(k0.p[0], k0.attache, k0.p[2]); add_child(sac); var bout: float = k0.attache - k0.p[1]; var cyl := func(r: float, l: float, y: float, m: Material) -> void: var q := CylinderMesh.new(); q.top_radius = r; q.bottom_radius = r; q.height = l; q.radial_segments = 24; forme(sac, q, Vector3(0, y, 0), m)
 	cyl.call(k0.r, k0.h, -bout + k0.h / 2, matiere("tissu", 1.0, 0.0, Color("3a9a94"))); cyl.call(0.012, bout - k0.h, -(bout - k0.h) / 2, uni(Color("2f3d46")))
 	for y in [0.1, k0.h - 0.1]: cyl.call(k0.r + 0.006, 0.07, -bout + y, uni(Color("e8c06a")))
-	var cs := AnimatableBody3D.new(); cs.sync_to_physics = false; cs.collision_layer = 8 | 2; var cc := CollisionShape3D.new(); cc.shape = CylinderShape3D.new(); cc.shape.radius = k0.r; cc.shape.height = k0.h; cc.position.y = -bout + k0.h / 2; cs.add_child(cc); sac.add_child(cs)
+	sac_l = bout - k0.h / 2.0; sac_r = k0.r; var cs := AnimatableBody3D.new(); cs.sync_to_physics = false; cs.collision_layer = 8 | 2; var cc := CollisionShape3D.new(); cc.shape = CylinderShape3D.new(); cc.shape.radius = k0.r; cc.shape.height = k0.h; cc.position.y = -bout + k0.h / 2; cs.add_child(cc); sac.add_child(cs)
 	_maison()
 	# The edge of the place.
 	var l: float = donnees.limite
@@ -100,5 +100,9 @@ func _nature(l: float) -> void:
 func frapper_sac(d: Vector3) -> void: sac_v += Vector2(d.x, d.z) * 2.2
 func _physics_process(dt: float) -> void:
 	for c: Node3D in coques: coques[c].global_transform = Transform3D(Basis(Vector3.UP, c.global_rotation.y) if absf(c.global_basis.y.y) > 0.9 else c.global_basis.orthonormalized(), c.global_position)
-	sac_v += (-sac_a * 5.5 - sac_v * 0.9) * dt; sac_a += sac_v * dt; sac_a = sac_a.limit_length(1.1); sac.basis = Basis(Vector3(-sac_a.y, 0, sac_a.x).normalized(), sac_a.length()) if sac_a.length() > 0.0005 else Basis()
+	sac_v += (-sac_a * 5.5 - sac_v * 0.9) * dt; sac_a += sac_v * dt; sac_a = sac_a.limit_length(1.1)
+	# Swinging back it bumps against her and does not go through.
+	var au := sac_a.normalized() * sin(sac_a.length()) * sac_l; var ecart := Vector2(sac.position.x - pres.x, sac.position.z - pres.z) + au; var manque := sac_r + marge - ecart.length()
+	if manque > 0.0 and absf(pres.y + 1.0 - (sac.position.y - sac_l)) < 1.2: var n := ecart.normalized(); sac_a += n * manque / sac_l; sac_v -= n * minf(0.0, sac_v.dot(n)) * 1.25
+	sac.basis = Basis(Vector3(-sac_a.y, 0, sac_a.x).normalized(), sac_a.length()) if sac_a.length() > 0.0005 else Basis()
 	for p in portes: p.noeud.rotation.y = lerp_angle(p.noeud.rotation.y, p.base + (deg_to_rad(100.0) if p.ouverte else 0.0), 1.0 - exp(-dt * 5.0))

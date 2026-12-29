@@ -1,5 +1,5 @@
 class_name Jupe extends SkeletonModifier3D
-## A closed piece of cloth, live: a skirt, or with `manche()` a sleeve. A skirt hangs from the hips, swings, lies on the thighs that lift it, lags behind a turn and lifts in the wind or a fall.
+## A closed piece of cloth, live: a skirt. It hangs from the hips, swings, lies on the thighs that lift it, lags behind a turn and lifts in the wind or a fall.
 ## Beyond `portee` the clips' own skirt is played instead.
 
 @export var nom := "skirt"
@@ -18,10 +18,6 @@ class_name Jupe extends SkeletonModifier3D
 @export var aplomb := 0.65
 var corps: Array = [] # what lies inside: [bone, bone, radius, radius]
 
-## The sleeve of one side, "l" or "r".
-static func manche(c: String) -> Jupe:
-	var s := Jupe.new(); s.nom = "sleeve_" + c; s.racine = "lowerarm_" + c; s.poids = 9.8; s.aplomb = 0.0; s.tenue = 46.0; s.amorti = 4.5; s.prise_air = 1.3; s.ampleur = 0.13; s.ecart = 0.008; s.portee = 9.0
-	s.corps = [["lowerarm_" + c, "hand_" + c, 0.040, 0.030], ["hand_" + c, "middle_02_" + c, 0.034, 0.024]]; return s
 var n := 0; var m := 0; var os: PackedInt32Array; var fait: PackedVector3Array; var x: PackedVector3Array; var etait: PackedVector3Array; var but: PackedVector3Array; var but_av: PackedVector3Array; var long: PackedFloat32Array; var large: PackedFloat32Array
 var cadre: Array[Basis] = []; var pret := false; var axe := Vector3.ZERO; var bassin: int; var membres: PackedInt32Array; var repos: Transform3D; var duree_us := 0; var vive := false; var bassin_v := Vector3.ZERO; var bassin_av := Vector3.ZERO; var hanches_av: PackedVector3Array
 
