@@ -27,7 +27,8 @@ func _ready() -> void:
 	for i in k.get_bone_count():
 		var m := nom.search(k.get_bone_name(i))
 		if m == null or not GENRES.has(m.get_string(1)): continue
-		var b := Brin.new(); b.parent = k.get_bone_parent(i); b.g = GENRES[m.get_string(1)]; b.phase = randf() * 0.6 + i * 0.13
+		var b := Brin.new(); b.parent = k.get_bone_parent(i); b.g = GENRES[m.get_string(1)]; if m.get_string(1) == "hair" and m.get_string(3) in ["7", "8"]: b.g = [24.0, 15.0, 0.6, 1.8, 0.20, 0.25] # the locks before her ears stay by her face
+		b.phase = randf() * 0.6 + i * 0.13
 		var j := i; while true:
 			b.os.append(j); var fils := k.get_bone_children(j); if fils.is_empty(): break
 			j = fils[0]

@@ -15,7 +15,7 @@ func _ready() -> void:
 		for i in m.mesh.get_surface_count():
 			var d := m.mesh.surface_get_material(i) as BaseMaterial3D; var s := ShaderMaterial.new(); s.shader = _manga; var visage := d.resource_name.ends_with("_Face")
 			s.set_shader_parameter("paint", d.albedo_texture); s.set_shader_parameter("face", 1.0 if visage else 0.0); s.set_shader_parameter("skin", 1.0 if d.resource_name.ends_with("_Torso") else 0.0)
-			if contour: var c := ShaderMaterial.new(); c.shader = _trait; c.set_shader_parameter("paint", d.albedo_texture); c.set_shader_parameter("width", 0.9 if visage else 1.5); s.next_pass = c
+			if contour: var c := ShaderMaterial.new(); c.shader = _trait; c.set_shader_parameter("paint", d.albedo_texture); c.set_shader_parameter("width", 1.1 if visage else 1.7); s.next_pass = c
 			m.set_surface_override_material(i, s)
 	vent = Vent.new(); os.add_child(vent)
 

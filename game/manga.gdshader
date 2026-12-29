@@ -3,7 +3,7 @@ shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled, cull_back;
 uniform sampler2D paint : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 // What shade does to a colour: skin warms, cloth turns to lavender.
-uniform vec3 shade = vec3(0.64, 0.62, 0.78);
+uniform vec3 shade = vec3(0.56, 0.54, 0.72);
 uniform vec3 skin_shade = vec3(0.93, 0.76, 0.73);
 uniform float skin = 0.0;
 // 1 on the face: its light comes from the side only, so that no shadow cuts across nose and cheeks.
@@ -15,7 +15,8 @@ void fragment() {
 	float dark = smoothstep(0.30, 0.10, dot(c, vec3(0.2126, 0.7152, 0.0722)));
 	tone = mix(mix(shade, shade * vec3(0.82, 0.84, 0.84), dark), skin_shade, max(warm, face));
 	float rim = smoothstep(0.62, 0.82, 1.0 - max(0.0, dot(NORMAL, VIEW))) * (1.0 - face);
-	ALBEDO = c * (1.0 + 0.30 * rim);
+	// Kept a little under white, so that light has room; dark cloth gets a thin cool rim.
+	ALBEDO = c * 0.93 * (1.0 + 0.25 * rim * dark) + vec3(0.020, 0.024, 0.036) * rim * dark;
 }
 void light() {
 	vec3 n = NORMAL;
