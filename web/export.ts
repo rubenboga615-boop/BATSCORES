@@ -55,7 +55,7 @@ void main() { vec4 c = texture2D(t, q); if (c.a < 0.5) { vec4 sum = vec4(0.0); f
         map.flipY = false; g.setAttribute("uv", new BufferAttribute(uv, 2)); g.deleteAttribute("flat_"); g.deleteAttribute("color");
         const N = g.getAttribute("normal"), n = new Float32Array(N.count * 3); for (let i = 0; i < N.count; i++) { const x = N.getX(i), y = N.getY(i), z = N.getZ(i), l = Math.hypot(x, y, z) || 1; n.set([x / l, y / l, z / l], i * 3); } g.setAttribute("normal", new BufferAttribute(n, 3));
 // Each bone once to a point, and shares that come to exactly one.
-        const W = g.getAttribute("skinWeight"), J = g.getAttribute("skinIndex"), w = new Float32Array(W.count * 4), joint = new Uint8Array(W.count * 4), get = (a, i, k) => a.getComponent(i, k);
+        const W = g.getAttribute("skinWeight"), J = g.getAttribute("skinIndex"), w = new Float32Array(W.count * 4), joint = new (shared.bones.length > 255 ? Uint16Array : Uint8Array)(W.count * 4), get = (a, i, k) => a.getComponent(i, k);
         for (let i = 0; i < W.count; i++) {
             const sum = new Map(); for (let k = 0; k < 4; k++) { const x = get(W, i, k); if (x > 0.0005) { sum.set(get(J, i, k), (sum.get(get(J, i, k)) ?? 0) + x); } }
             const list = [...sum].sort((a, b) => b[1] - a[1]), total = list.reduce((t, x) => t + x[1], 0);

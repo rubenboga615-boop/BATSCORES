@@ -101,7 +101,7 @@ export function turnWorld(bone: Bone, turn: Quaternion): void {
 
 /** Builds her rig and leaves it in the bound pose. `chains` are extra bones for hair and cloth: name, parent, and points in the bound pose. */
 export type Chain = { name: string; parent: string; points: Vector3[] };
-export function buildRig(root: Object3D, own: Bone[], chains: Chain[]): Rig {
+export function buildRig(root: Object3D, own: Bone[], chains: Chain[], late?: (rig: Rig) => Chain[]): Rig {
     root.updateMatrixWorld(true);
     const bones = reshape(root), joints = [...own];
     const down = ARMS_DOWN * Math.PI / 180, z = new Vector3(0, 0, 1), flat = new Map<string, Quaternion>(), rest = new Map<string, Quaternion>(), grips = [openPose(1, EASE), openPose(-1, EASE)];
@@ -116,7 +116,7 @@ export function buildRig(root: Object3D, own: Bone[], chains: Chain[]): Rig {
         b.quaternion.copy(above.getWorldQuaternion(new Quaternion()).invert().multiply(turn));
         b.updateMatrixWorld(true);
     });
-    for (const c of chains) {
+    const hang = (c: Chain): void => {
         let above: Object3D = bones.get(c.parent)!;
         for (let i = 0; i < c.points.length; i++) {
             const b = new Bone();
@@ -128,7 +128,8 @@ export function buildRig(root: Object3D, own: Bone[], chains: Chain[]): Rig {
             bones.set(b.name, b);
             above = b;
         }
-    }
+    };
+    chains.forEach(hang);
     const id = new Map<string, number>(), segments: Segment[] = [], inverses: Matrix4[] = [];
     for (let i = 0; i < joints.length; i++) {
         const bone = joints[i];
@@ -141,5 +142,8 @@ export function buildRig(root: Object3D, own: Bone[], chains: Chain[]): Rig {
         if (bone.name === "pelvis") { e.set(0, 1.000, 0.020); }
         segments.push({ ax: a.x, ay: a.y, az: a.z, bx: e.x, by: e.y, bz: e.z });
     }
-    return { bones, joints, inverses, segments, id, grips, flat, root: bones.get("root")! };
+    const rig = { bones, joints, inverses, segments, id, grips, flat, root: bones.get("root")! };
+    // Chains laid out on her figure, which needs the rest of the rig first.
+    for (const c of late?.(rig) ?? []) { const from = joints.length; hang(c); for (let i = from; i < joints.length; i++) { const b = joints[i], a = b.getWorldPosition(new Vector3()); id.set(b.name, i); inverses.push(b.matrixWorld.clone().invert()); segments.push({ ax: a.x, ay: a.y, az: a.z, bx: a.x, by: a.y - 0.03, bz: a.z }); } }
+    return rig;
 }

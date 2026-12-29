@@ -42,6 +42,8 @@ export function shape(root, clips, wish) {
         if (/^(hand|index|middle|ring|pinky|thumb)_/.test(n)) { return even(s.hands); }
         if (/^(foot|ball)/.test(n)) { return even(s.feet); }
         if (/^knee_/.test(n)) { return along(new Vector3(0, 1, 0), (s.thigh[0] + s.shin[0]) / 2, (s.thigh[1] + s.shin[1]) / 2); }
+        if (/^sleeve_/.test(n)) { const t = n.slice(6, 8); return along(P("hand" + t).clone().sub(P("lowerarm" + t)), ...s.forearm); }
+        if (/^(bow|cord)/.test(n)) { return diag(...s.waist); }
         if (/^skirt/.test(n)) { return diag(Math.max(room, s.hips[0]), s.skirt * s.thigh[0], deep); }
         if (/^tail/.test(n)) { return even(s.tail); }
         return even(1);
@@ -55,7 +57,7 @@ export function shape(root, clips, wish) {
     }; bones.forEach((_, i) => place(i));
 
     /* ---------- the skin ---------- */
-    const trunk = new Set(bones.flatMap((b, i) => /^(pelvis|spine_0|skirt)/.test(b.name) ? [i] : [])), p = new Vector3(), n = new Vector3(), q = new Vector3(), sum = new Vector3(), M = new Matrix3(), move = new Vector3();
+    const trunk = new Set(bones.flatMap((b, i) => /^(pelvis|spine_0|skirt|bow|cord)/.test(b.name) ? [i] : [])), p = new Vector3(), n = new Vector3(), q = new Vector3(), sum = new Vector3(), M = new Matrix3(), move = new Vector3();
     const swell = (at, out) => {
         out.set(0, 0, 0);
         if (s.belly) { const x = at.x, z = at.z - 0.03, r = Math.hypot(x, z) || 1, front = 0.45 + 0.55 * step(-0.6, 0.9, z / r), k = s.belly * hill(at.y, 1.055, 0.115) * front * step(0.01, 0.05, r); out.x += x / r * k; out.z += z / r * k; }
@@ -149,16 +151,16 @@ export function horn(points, width, sides = 10, flat = 1, rings = 14) {
 }
 export const mirror = (s) => ({ position: s.position.map((v, i) => i % 3 ? v : -v), normal: s.normal.map((v, i) => i % 3 ? v : -v), index: s.index.map((_, i) => s.index[i - i % 3 + [0, 2, 1][i % 3]]) });
 
-/** Hangs shapes on a mesh. Each: { stamp, color: [r, g, b] linear, kind: 0 skin, 1 cloth, 2 gear, 3 hair, bone } or `carry(x, y, z)` giving [bone, share] pairs. */
+/** Hangs shapes on a mesh. Each: { stamp, color: [r, g, b] linear, kind: 0 skin, 1 cloth, 2 gear, 3 hair, bone } `colors` one for each point instead, or `carry(x, y, z, which)` giving [bone, share] pairs. */
 export function add(mesh, list) {
     const g = mesh.geometry, id = new Map(mesh.skeleton.bones.map((b, i) => [b.name, i])), sets = { position: 3, normal: 3, uv: 2, color: 4, skinIndex: 4, skinWeight: 4 }, data = {};
     for (const [k, size] of Object.entries(sets)) { const A = g.getAttribute(k), o = data[k] = []; if (A) { for (let i = 0; i < A.count; i++) { for (let c = 0; c < size; c++) { o.push(A.getComponent(i, c)); } } } }
     const index = g.index ? Array.from(g.index.array) : [];
-    for (const { stamp, color, kind = 1, open = 0.5, bone, carry } of list) {
+    for (const { stamp, color, colors, kind = 1, open = 0.5, bone, carry } of list) {
         const base = data.position.length / 3, n = stamp.position.length / 3;
         for (const v of stamp.position) { data.position.push(v); } for (const v of stamp.normal) { data.normal.push(v); } for (const i of stamp.index) { index.push(base + i); }
         for (let i = 0; i < n; i++) {
-            const at = stamp.position.slice(i * 3, i * 3 + 3), c = typeof color === "function" ? color(...at) : color, w = (carry ? carry(...at) : [[bone, 1]]).slice(0, 4); while (w.length < 4) { w.push([w[0][0], 0]); }
+            const at = stamp.position.slice(i * 3, i * 3 + 3), c = colors ? colors[i] : typeof color === "function" ? color(...at) : color, w = (carry ? carry(...at, i) : [[bone, 1]]).slice(0, 4); while (w.length < 4) { w.push([w[0][0], 0]); }
             data.uv.push(-1, -1); data.color.push(...c, (kind + (typeof open === "function" ? open(...at) : open)) / 4); data.skinIndex.push(...w.map((x) => id.get(x[0]))); data.skinWeight.push(...w.map((x) => x[1]));
         }
     }

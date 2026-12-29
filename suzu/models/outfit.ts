@@ -1,6 +1,6 @@
 import { Color, Vector3 } from "three";
 import { CLOTH, GEAR, tone } from "../src/player/toon";
-import { Figure, flesh, rim } from "./figure";
+import { Figure, figureOf, flesh, rim } from "./figure";
 import { Surface, grid, lock, shell, table, tube } from "./form";
 import { Hang, TAU, attach, on, plain } from "./kit";
 import { Chain, Rig } from "./rig";
@@ -34,6 +34,20 @@ export function skirtChains(): Chain[] {
     return Array.from({ length: CHAINS }, (_v, i): Chain => ({ name: "skirt" + i, parent: "pelvis", points: JOINTS.map((y) => skirtAt(i / CHAINS * TAU, y, 0, 0)) }));
 }
 
+/** The bow at her back and the cord in front: two loops, two tails, two ends. */
+const BACK = 1.050, WIDE = 0.098, TAIL = 0.150;
+function knot(fig: Figure) { const at = rim(Math.PI, BACK, 0.0185, fig.core), face = new Vector3(0, 0.10, -1).normalize(), up = new Vector3(0, 1, 0), over = new Vector3().crossVectors(up, face).normalize(); return (x: number, y: number, z: number): Vector3 => at.clone().addScaledVector(over, x).addScaledVector(up, y).addScaledVector(face, z); }
+export function looseChains(rig: Rig): Chain[] {
+    const fig = figureOf(rig), out: Chain[] = [], k = knot(fig), front = rim(0, 1.036, 0.0155, fig.core);
+    for (const side of [1, -1]) { const { at } = arm(fig, side); for (let i = 0; i < CUFF; i++) { const tag = side > 0 ? "_l" : "_r"; out.push({ name: `sleeve${tag}${i}`, parent: "lowerarm" + tag, points: CUFFS.map((d) => at(i / CUFF * TAU, d)) }); } }
+    [1, -1].forEach((s, i) => {
+        out.push({ name: "bow" + i, parent: "spine_01", points: [k(s * 0.012, 0.004, 0.006), k(s * WIDE * 0.6, WIDE * 0.20, 0.014), k(s * WIDE * 1.12, WIDE * 0.10, 0.002)] });
+        out.push({ name: "bowtail" + i, parent: "spine_01", points: [k(0, 0, 0.004), k(s * WIDE * 0.17, -TAIL * 0.33, WIDE * 0.10), k(s * WIDE * 0.30, -TAIL * 0.68, WIDE * 0.07), k(s * WIDE * 0.40, -TAIL, WIDE * 0.02)] });
+        out.push({ name: "cord" + i, parent: "spine_01", points: [front.clone(), front.clone().add(new Vector3(s * 0.012, -0.040, 0.008)), front.clone().add(new Vector3(s * 0.015, -0.080, 0.014))] });
+    });
+    return out;
+}
+
 function twoSided(nu: number, nv: number, front: Paint, back: Paint): Paint { const n = (nu + 1) * (nv + 1); let k = 0; return (p) => { const at = k++; (at < n || at >= 2 * n ? front : back)(p); }; }
 function dye(p: { r: number; g: number; b: number }, c: Color, k = 1): void { p.r = c.r * k; p.g = c.g * k; p.b = c.b * k; }
 
@@ -56,20 +70,32 @@ function skirt(rig: Rig, to: Sculpt): void {
 
 // Metres down the arm, and how far the cloth stands off its middle.
 const FROM = 0.118, TILL = 0.468, SLEEVE = [[0.118, 0.0385], [0.150, 0.0430], [0.200, 0.0440], [0.260, 0.0480], [0.330, 0.0580], [0.400, 0.0700], [0.468, 0.0800]];
-function sleeve(rig: Rig, fig: Figure, to: Sculpt, side: number): void {
-    const flat = new Vector3(side, 1, 1), a = fig.shoulder.clone().multiply(flat), b = fig.elbow.clone().multiply(flat), c = fig.wrist.clone().multiply(flat), UP = a.distanceTo(b), tag = side > 0 ? "_l" : "_r";
-    const upper = rig.id.get("upperarm" + tag)!, lower = rig.id.get("lowerarm" + tag)!, dir1 = b.clone().sub(a).normalize(), dir2 = c.clone().sub(b).normalize(), out = new Vector3(side, 0, 0).addScaledVector(dir1, -dir1.x * side).normalize(), ahead = new Vector3().crossVectors(dir1, out).multiplyScalar(side).normalize();
+/** Bones round each sleeve below the elbow, and where down the arm their joints lie. */
+export const CUFF = 6; const CUFFS = [0.262, 0.332, 0.402, 0.466];
+function arm(fig: Figure, side: number) {
+    const flat = new Vector3(side, 1, 1), a = fig.shoulder.clone().multiply(flat), b = fig.elbow.clone().multiply(flat), c = fig.wrist.clone().multiply(flat), UP = a.distanceTo(b);
+    const dir1 = b.clone().sub(a).normalize(), dir2 = c.clone().sub(b).normalize(), out = new Vector3(side, 0, 0).addScaledVector(dir1, -dir1.x * side).normalize(), ahead = new Vector3().crossVectors(dir1, out).multiplyScalar(side).normalize();
     if (ahead.z < 0) { ahead.negate(); }
     const middle = (d: number): Vector3 => d < UP ? a.clone().addScaledVector(dir1, d) : b.clone().addScaledVector(dir2, d - UP);
-    const NU = 72, NV = 36;
     const at = (turn: number, d: number, lift = 0): Vector3 => {
         const o = Math.sin(turn) * side, f = Math.cos(turn), low = smoothstep(0.20, TILL, d);
         // It hangs back and out, close beside her skirt, and gathers in soft folds.
         const r = table(SLEEVE, d) * (1 + low * (0.30 * Math.max(0, -f) - 0.24 * Math.max(0, -o) + 0.05 * Math.max(0, o))) + low * 0.0035 * Math.sin(turn * 7 + d * 9) + 0.0022 * (1 - low) * Math.sin(turn * 9 + 2) * smoothstep(FROM, FROM + 0.03, d) + lift;
         return middle(d + low * 0.030 * Math.max(0, -f)).addScaledVector(out, o * r).addScaledVector(ahead, f * r);
     };
-    const hang: Hang = (_x, _y, _z, _u, v, load) => { const d = mix(TILL, FROM, v), bent = smoothstep(UP - 0.045, UP + 0.045, d); load.add(upper, 1 - bent); load.add(lower, bent); };
-    const made = shell(NU, NV, (u, v) => at(u * TAU, mix(TILL, FROM, v)), 0.0026, true);
+    return { at, UP, out, dir1 };
+}
+function sleeve(rig: Rig, fig: Figure, to: Sculpt, side: number): void {
+    const { at, UP, out, dir1 } = arm(fig, side), tag = side > 0 ? "_l" : "_r", upper = rig.id.get("upperarm" + tag)!, lower = rig.id.get("lowerarm" + tag)!, NU = 72, NV = 36;
+    const bones = Array.from({ length: CUFF }, (_v, i) => CUFFS.map((_d, k) => rig.id.get(`sleeve${tag}${i}_${k}`)!));
+    const hang: Hang = (_x, _y, _z, u, v, load) => {
+        const d = mix(TILL, FROM, v), bent = smoothstep(UP - 0.045, UP + 0.045, d), free = smoothstep(0.245, 0.315, d), c = u * CUFF, i = Math.floor(c) % CUFF, f = c - Math.floor(c);
+        load.add(upper, 1 - bent); load.add(lower, bent * (1 - free));
+        const row = d < CUFFS[1] ? 0 : d < CUFFS[2] ? 1 : 2, g = row === 2 ? 0 : clamp((d - CUFFS[row]) / (CUFFS[row + 1] - CUFFS[row]), 0, 1);
+        const past = smoothstep(0.55, 1, g);
+        for (const [k, s] of [[i, 1 - f], [(i + 1) % CUFF, f]]) { load.add(bones[k][row], bent * free * s * (1 - past)); if (past > 0) { load.add(bones[k][row + 1], bent * free * s * past); } }
+    };
+    const made = shell(NU, NV, (u, v) => at(u * TAU, mix(TILL, FROM, v)), 0.0055, true);
     attach(to, made, TEAL, hang, twoSided(NU, NV, (p) => { p.v = p.v * (TILL - FROM); p.u = 20 + clamp(p.u, 0.0005, 0.9995); p.a = tone(CLOTH, 0.5); }, (p) => { dye(p, LINING); p.u = -1; p.a = tone(CLOTH, 0.14); }));
     // A red cord ties it above, with a small bow outside.
     const ring = Array.from({ length: 14 }, (_v, i) => at(i / 14 * TAU, FROM + 0.017, 0.0010)), tie: Hang = on(upper), knot = at(Math.PI / 2 * side, FROM + 0.017, 0.004);
@@ -78,12 +104,12 @@ function sleeve(rig: Rig, fig: Figure, to: Sculpt, side: number): void {
 }
 
 /** A tied bow: two loops, two ends and the knot. `face` is the way it looks, `up` the way up on it. */
-function bow(to: Sculpt, at: Vector3, face: Vector3, up: Vector3, wide: number, tail: number, hang: Hang, color = RED): void {
+function bow(to: Sculpt, at: Vector3, face: Vector3, up: Vector3, wide: number, tail: number, hang: Hang, color = RED, part?: (loop: boolean, s: number) => Hang): void {
     const over = new Vector3().crossVectors(up, face).normalize(), p = (x: number, y: number, z: number): Vector3 => at.clone().addScaledVector(over, x).addScaledVector(up, y).addScaledVector(face, z);
     for (const s of [1, -1]) {
         const thick = wide * 0.20;
-        attach(to, lock([p(0, 0, 0), p(s * wide * 0.45, wide * 0.20, wide * 0.16), p(s * wide * 0.95, wide * 0.24, wide * 0.10), p(s * wide * 1.12, wide * 0.08, 0)], 16, (t) => wide * (0.20 + 0.75 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.10 + 0.78 * t)), 0.8)), () => thick, () => face), color, hang, plain(CLOTH));
-        attach(to, lock([p(0, 0, 0), p(s * wide * 0.22, -tail * 0.40, wide * 0.10), p(s * wide * 0.40, -tail, wide * 0.02)], 14, (t) => wide * (0.18 + 0.34 * t) * (t > 0.97 ? 0.75 : 1), () => thick * 0.45, () => face), color, hang, plain(CLOTH, 0.42));
+        attach(to, lock([p(0, 0, 0), p(s * wide * 0.45, wide * 0.20, wide * 0.16), p(s * wide * 0.95, wide * 0.24, wide * 0.10), p(s * wide * 1.12, wide * 0.08, 0)], 16, (t) => wide * (0.20 + 0.75 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.10 + 0.78 * t)), 0.8)), () => thick, () => face), color, part ? part(true, s) : hang, plain(CLOTH));
+        attach(to, lock([p(0, 0, 0), p(s * wide * 0.22, -tail * 0.40, wide * 0.10), p(s * wide * 0.40, -tail, wide * 0.02)], 14, (t) => wide * (0.18 + 0.34 * t) * (t > 0.97 ? 0.75 : 1), () => thick * 0.45, () => face), color, part ? part(false, s) : hang, plain(CLOTH, 0.42));
     }
     attach(to, ballOf(p(0, 0.02 * wide, wide * 0.10), wide * 0.20, 1.15), color, hang, plain(CLOTH));
 }
@@ -102,16 +128,19 @@ function sash(rig: Rig, fig: Figure, to: Sculpt): void {
     const cord = Array.from({ length: 24 }, (_v, i) => at(i / 24 * TAU, 1.036, 0.0030));
     attach(to, tube(cord, 96, 12, () => 0.0046, true), GOLD, hang, plain(CLOTH));
     // The cord's knot, and its two ends.
-    const front = at(0.0, 1.036, 0.007);
+    const front = at(0.0, 1.036, 0.007), first = rig.id.get("spine_01")!;
+    /** Shares a point along one loose chain by how far down it lies, from 0 to 1. */
+    const down = (name: string, far: (x: number, y: number) => number, n: number): Hang => (x, y, _z, _u, _v, load) => { const t = clamp(far(x, y), 0, 1), root = smoothstep(0, 0.16, t); load.add(first, 1 - root); for (let k = 0; k < n; k++) { const w = k === 0 ? 1 - smoothstep(0.7 / n, 1.3 / n, t) : smoothstep((k - 0.3) / n, (k + 0.3) / n, t) * (k + 1 < n ? 1 - smoothstep((k + 0.7) / n, (k + 1.3) / n, t) : 1); load.add(rig.id.get(`${name}_${k}`)!, root * w); } };
     attach(to, ballOf(front, 0.0085, 0.95), GOLD, hang, plain(CLOTH));
     for (const s of [1, -1]) {
+        const hang = down("cord" + (s > 0 ? 0 : 1), (_x, y) => (front.y - y) / 0.080, 2);
         const pts = [front.clone(), front.clone().add(new Vector3(s * 0.010, -0.022, 0.006)), front.clone().add(new Vector3(s * 0.013, -0.050, 0.010))];
         attach(to, tube(pts, 14, 10, () => 0.0032), GOLD, hang, plain(CLOTH));
         attach(to, lock([pts[2], pts[2].clone().add(new Vector3(s * 0.001, -0.014, 0.002)), pts[2].clone().add(new Vector3(s * 0.002, -0.030, 0.004))], 10, (t) => 0.007 + 0.007 * t, (t) => 0.007 + 0.006 * t, () => new Vector3(0, 0, 1)), RED, hang, plain(CLOTH));
     }
     // The bow at her back.
-    const back = at(Math.PI, 1.050, 0.010), spine = on(rig.id.get("spine_01")!);
-    bow(to, back, new Vector3(0, 0.10, -1).normalize(), new Vector3(0, 1, 0), 0.098, 0.150, spine);
+    const back = at(Math.PI, BACK, 0.010), spine = on(rig.id.get("spine_01")!);
+    bow(to, back, new Vector3(0, 0.10, -1).normalize(), new Vector3(0, 1, 0), WIDE, TAIL, spine, RED, (loop, s) => { const i = s > 0 ? 0 : 1; return loop ? down("bow" + i, (x) => Math.abs(x) / (WIDE * 1.1), 2) : down("bowtail" + i, (_x, y) => (back.y - y) / TAIL, 3); });
 }
 
 function bell(rig: Rig, fig: Figure, to: Sculpt): void {

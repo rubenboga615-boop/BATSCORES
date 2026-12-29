@@ -19,10 +19,10 @@ import { Sculpt, Stamp, clamp, mix, smoothstep } from "./sculpt";
 
 /**
  * Suzu wears it short. All of it is still laid out at its drawn length, which its splits and paint go by, and gathered up here: below `CROP` a metre of the
- * drawing takes up a fifth of one. The locks before her ears stay longer.
+ * drawing takes up three quarters of one. The locks before her ears stay longer.
  */
 const CROP = 1.500;
-function short(y: number): number { const d = CROP - y; return d <= 0 ? y : CROP - 0.20 * d - 0.040 * (1 - Math.exp(-d / 0.050)); }
+function short(y: number): number { const d = CROP - y; return d <= 0 ? y : CROP - 0.76 * d - 0.020 * (1 - Math.exp(-d / 0.050)); }
 function lockShort(y: number): number { const d = CROP - y; return d <= 0 ? y : CROP - 0.62 * d; }
 
 /** Where the head bone stands: her hair grows and shrinks about this point. */
@@ -98,15 +98,16 @@ function spot(q: number[], lift: number): Vector3 {
  * her back round to that edge.
  */
 const DRAPE = [
-    [1020, 86, -84, 0, 101], [1078, 92, -91, 0, 102], [1150, 99, -100, 1, 104], [1237, 107, -110, 2, 106], [1322, 112, -117, 3, 109], [1400, 113, -119, 5, 113], [1450, 109.5, -116, 8, 117], [1490, 104.8, -111.7, 13, 122], [1504, 104.8, -111.2, 13, 122], [1520, 104.7, -111, 13, 122], [1538, 104.5, -111, 13, 122], [1548, 104.3, -111, 13, 122], [1556, 104.1, -111.2, 13, 122], [1563, 104, -111.3, 24, 115], [1572, 103.8, -111.3, 36, 119], [1583, 103.4, -111.1, 42, 122], [1600, 102.3, -110, 48, 126],
+    // Below her ears the sheet draws back behind her shoulders, as long hair does.
+    [1020, 86, -102, -84, 82], [1078, 92, -110, -90, 83], [1150, 99, -118, -96, 84], [1237, 106, -124, -98, 86], [1322, 109, -126, -90, 92], [1400, 107, -122, -66, 101], [1450, 105.5, -115, -24, 114], [1490, 104.8, -111.7, 13, 122], [1504, 104.8, -111.2, 13, 122], [1520, 104.7, -111, 13, 122], [1538, 104.5, -111, 13, 122], [1548, 104.3, -111, 13, 122], [1556, 104.1, -111.2, 13, 122], [1563, 104, -111.3, 24, 115], [1572, 103.8, -111.3, 36, 119], [1583, 103.4, -111.1, 42, 122], [1600, 102.3, -110, 48, 126],
 ];
 /**
  * The drawing spreads her hair over her shoulder blades. In the picture of the bridge, where she is seen from behind all the time, it falls sleek and hardly wider
  * than her head, and runs out in a fine point: this is the share of the drawn width that is left at each height.
  */
-const SLEEK = quick([[1020, 1], [1400, 1]], 1);
+const SLEEK = quick([[1020, 0.60], [1060, 0.69], [1110, 0.78], [1184, 0.87], [1237, 0.92], [1290, 0.96], [1400, 1]], 1);
 /** How much lower than drawn a place in its last stretch hangs, in metres: in the middle the longest point reaches her belt, toward the edges it is cut shorter. */
-function longer(q: number, y: number): number { return mix(0.004, -0.010, smoothstep(0.05, 0.80, Math.abs(q))) * smoothstep(1.320, 1.060, y); }
+function longer(q: number, y: number): number { return mix(0.030, -0.050, smoothstep(0.05, 0.85, Math.abs(q))) * smoothstep(1.320, 1.060, y); }
 /** Above this height it lies on her head. */
 const EAVES = 1.600;
 const HALF = quick(DRAPE, 1), BACK = quick(DRAPE, 2), EDGE = quick(DRAPE, 3), ROUND = quick(DRAPE, 4);
@@ -136,6 +137,9 @@ function lay(): void {
         for (let i = 0; i <= PLACES; i++) { const t = over[i] / whole; lie[j * (PLACES + 1) + i] = table(rows, whole * t / Math.pow(1 + Math.pow(t, 9) * (Math.pow(most, -9) - 1), 1 / 9)); }
     }
 }
+/** How far back the curtain hangs at a height, once her body is known, and how far off it. */
+let rear: ((y: number) => number) | null = null;
+const OFF_BACK = 0.022;
 /** A place in the curtain: `q` from -1, its edge on her right, to 1 on her left. */
 function drape(q: number, y: number): Vector3 {
     const h = y * 1000, k = Math.min(1, Math.abs(q)) * PLACES, i = Math.min(PLACES - 1, Math.floor(k)), g = clamp((h - LOWER) / 5, 0, STAGES - 0.001), j = Math.floor(g), w = PLACES + 1;
@@ -146,8 +150,13 @@ function drape(q: number, y: number): Vector3 {
     const d = p.clone().sub(MID), r = d.length();
     d.multiplyScalar(1 / r).multiplyScalar(larger(r, skullReach(d) + CLEAR)).add(MID);
     d.y -= longer(q, y);
+    // Down her back it lies on her clothes, never in them, and passes behind her shoulders in one easy curve.
+    if (rear !== null && d.z < 0.03) { const wall = rear(clamp(d.y, 1.0, 1.44)) + 1.1 * d.x * d.x, k = smoothstep(1.475, 1.375, d.y), over = d.z - wall; d.z -= k * (over > 0.012 ? over : over < -0.012 ? 0 : (over + 0.012) * (over + 0.012) / 0.048); }
     return d;
 }
+/** How far behind her chest bone (z 0.010) her back lies at each joint of the curtain, for the stop in motion.ts. */
+export const BEHIND: number[] = [];
+function feelBack(): void { for (let i = 1; i < JOINTS.length; i++) { const p = drape(0, JOINTS[i]); BEHIND.push(p.y > 1.42 ? 0.2 : p.z - 0.010 + OFF_BACK * 0.45); } console.log("behind", BEHIND.map((v) => v.toFixed(3)).join(" "), JOINTS.map((y) => drape(0, y).y.toFixed(3)).join(" ")); }
 /** Where round the curtain, from -1 to 1, a place `x` metres beside her middle lies. */
 function placeAt(x: number, y: number): number { const h = y * 1000; return Math.asin(clamp(x * 1000 / (HALF(h) * SLEEK(h)), -1, 1)) / (ROUND(h) * DEG); }
 /** The same, `s` down its length: 0 at the parting, 1 at the eaves, from there on 1 more for every metre. */
@@ -353,6 +362,11 @@ export function hairChains(): Chain[] {
 export async function buildHair(rig: Rig, to: Sculpt): Promise<void> {
     measureSkull();
     lay();
+    const skin = figureOf(rig).body, rows: number[][] = [];
+    for (let y = 1.00; y <= 1.445; y += 0.02) { let z = -0.02; for (let k = 0; k < 40; k++) { const f = Math.min(skin(0.02, y, z), skin(0.06, y, z)); if (f >= OFF_BACK) { break; } z -= Math.max(0.0008, (OFF_BACK - f) * 0.7); } rows.push([y, z]); }
+    // It hangs from the furthest place above: straight down from her shoulder blades, drawing in only a little.
+    for (let i = rows.length - 2; i >= 0; i--) { rows[i][1] = Math.min(rows[i][1], rows[i + 1][1] + 0.0045); }
+    rear = quick(rows, 1); feelBack();
     await task.wait();
     const id = (name: string): number => { const k = rig.id.get(name); if (k === undefined) { throw new Error("no joint " + name); } return k; }, head = id("Head"), body = figureOf(rig).body;
     /** Shares a point out along one chain. */
@@ -395,6 +409,16 @@ export async function buildHair(rig: Rig, to: Sculpt): Promise<void> {
         });
         await task.wait();
     }
+    /* ---------- a second layer over it: tapering locks that part from the rest and flick out ---------- */
+    for (const [mid, half, from, tip, flick] of [[0.80, 0.19, 1.500, 1.175, 0.020], [0.52, 0.17, 1.560, 1.245, 0.012], [0.27, 0.16, 1.530, 1.140, 0.016], [0.02, 0.17, 1.575, 1.215, 0.010], [-0.24, 0.16, 1.520, 1.130, 0.016], [-0.50, 0.17, 1.565, 1.235, 0.012], [-0.79, 0.19, 1.505, 1.180, 0.020]]) {
+        const start = 1 + EAVES - from, end = 1 + EAVES - tip, lean = Math.sign(mid) * 0.07, place = (c: number, t: number): number => { const k = (t - start) / (end - start); return mid + lean * k * k + c * half * Math.sin(Math.PI * (0.16 + 0.46 * Math.min(1, k * 1.5))) * Math.pow(Math.max(0, 1 - Math.pow(k, 2.4)), 0.8); };
+        build(rig, to, {
+            kind: CURTAIN, across: WIDE, along: steps(start, end, 26, 1.3), part: [[start + 0.05, start + 0.16, end], [start + 0.05, start + 0.16, end]], bend: 0.0065, thick: 0.007,
+            lift: (c, t) => { const k = (t - start) / (end - start); return mix(-0.007, 0.0075, smoothstep(0, 0.30, k)) + 0.003 * (1 - c * c) * smoothstep(0.1, 0.5, k) + flick * k * k * k; },
+            face: (c, t) => fall(place(c, t), t), around: (c, t) => place(c, t) * 1.8, hang: (c, t, _p, load) => { swing(place(c, t), EAVES + 1 - t, load); },
+        });
+    }
+    await task.wait();
     /* ---------- blue strands under it ---------- */
     for (const [mid, half, tip] of [[0.42, 0.17, 1.150], [0, 0.20, 1.125], [-0.42, 0.17, 1.140]]) {
         const end = 1 + EAVES - tip, place = (c: number, t: number): number => mid + c * half * (1 - Math.pow(smoothstep(end - 0.24, end, t), 1.4));

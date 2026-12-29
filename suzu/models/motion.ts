@@ -3,7 +3,9 @@ import { Knees } from "../src/player/knees";
 import { Springs } from "../src/player/springs";
 import { Cloth, slicesOf } from "./cloth";
 import { GAITS } from "./gaits";
-import { CHAINS, ROWS } from "./outfit";
+import { BEHIND } from "./hair";
+import { Dangle } from "./dangle";
+import { CHAINS, CUFF, ROWS } from "./outfit";
 import { mix } from "./sculpt";
 
 declare const process: { env: Record<string, string | undefined> };
@@ -17,7 +19,7 @@ export function settle(model: Object3D, clips: AnimationClip[]): AnimationClip[]
     model.updateMatrixWorld(true);
     const find = (n: string): Object3D => { const o = model.getObjectByName(n); if (!o) { throw new Error("she has no " + n); } return o; };
     const moved: Object3D[] = [], hair = new Set<string>();
-    model.traverse((o) => { if (/^(skirt\d+|hair\d+|tail|ear_[lr]|knee_[lr])_\d+$/.test(o.name)) { moved.push(o); } if (/^hair\d+_0$/.test(o.name)) { hair.add(o.name.slice(0, -2)); } });
+    model.traverse((o) => { if (/^(skirt\d+|hair\d+|tail|ear_[lr]|knee_[lr]|sleeve_[lr]\d|bow\d|bowtail\d|cord\d)_\d+$/.test(o.name)) { moved.push(o); } if (/^hair\d+_0$/.test(o.name)) { hair.add(o.name.slice(0, -2)); } });
     const all: Object3D[] = []; model.traverse((o) => { all.push(o); });
     const rest = all.map((o) => ({ o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() }));
     const legs = find("Legs") as SkinnedMesh, limbs = ["_l", "_r"].map((t) => [...slicesOf(legs, find("thigh" + t), find("calf" + t), 10, 0.05, 0.98), ...slicesOf(legs, find("calf" + t), find("foot" + t), 4, 0.06, 0.45)]);
@@ -29,11 +31,16 @@ export function settle(model: Object3D, clips: AnimationClip[]): AnimationClip[]
         model.updateMatrixWorld(true);
         const speed = GAITS.find((g) => g.name === clip.name)?.speed ?? 0, run = Math.min(1, speed / 6), T = clip.duration, n = Math.max(8, Math.round(T * FPS)), dt = T / n;
         const knees = new Knees(model), springs = new Springs(model, [
-            { chains: [...hair].filter((h) => !locks.includes(h)), stiff: 24, loose: 16, damping: 0.60, air: 0.9, inertia: 0.25, weight: 6, limit: 0.14 },
+            { chains: [...hair].filter((h) => !locks.includes(h)), stiff: 22, loose: 13, damping: 0.52, air: 1.1, inertia: 0.25, weight: 6, limit: 0.17, guide: { depth: BEHIND } },
             { chains: locks, stiff: 25, loose: 15, damping: 0.68, air: 0.6, inertia: 0.15, weight: 6, limit: 0.17, lies: { on: find("Torso") as SkinnedMesh, hold: [0.10, 0.55, 0.9, 0.9], loose: [0.014, 0.010, 0.008, 0.008], aside: [0.030, 0.022, 0.018, 0.018] } },
             { chains: ["tail"], stiff: 10, loose: 6, damping: 0.42, air: 0.8, inertia: 0.35, weight: 1.5, limit: 0.20 },
         ], find("spine_03"));
         const cloth = new Cloth(model, { name: "skirt", chains: CHAINS, rows: ROWS, hips: "pelvis", gap: Number(process.env.GAP ?? 0.017), stiff: 150, damping: 7, air: 0.9, swing: 0.050 }, limbs);
+        const cuffs = (t: string): string[] => Array.from({ length: CUFF }, (_v, i) => `sleeve_${t}${i}`);
+        const loose = new Dangle(model, [
+            ...["l", "r"].map((t) => ({ chains: cuffs(t), stiff: 20, loose: 13, damping: 0.55, air: 2.2, sag: 0.45, limit: 0.42, core: { a: find("lowerarm_" + t), b: find("hand_" + t), r: 0.040 } })),
+            { chains: ["bow0", "bow1"], stiff: 26, loose: 20, damping: 0.40, air: 1.5, sag: 0.12, limit: 0.25 }, { chains: ["bowtail0", "bowtail1"], stiff: 17, loose: 11, damping: 0.45, air: 2.2, sag: 0.5, limit: 0.35 }, { chains: ["cord0", "cord1"], stiff: 18, loose: 14, damping: 0.35, air: 1.0, sag: 0.6, limit: 0.45 },
+        ]);
         const mixer = new AnimationMixer(model); mixer.clipAction(clip).play();
         const tail = find("tail_0"), tailed = tail.quaternion.clone(), ears = ["ear_l_0", "ear_r_0"].map(find), stood = ears.map((e) => e.quaternion.clone());
         const velocity = new Vector3(0, 0, speed), wind = new Vector3(), hop = (t: number, at: number): number => { const x = (t - at) / 0.32; return x > 0 && x < 1 ? Math.sin(x * Math.PI * 2) * (1 - x) : 0; };
@@ -47,7 +54,7 @@ export function settle(model: Object3D, clips: AnimationClip[]): AnimationClip[]
             model.updateMatrixWorld(true); knees.update(); model.updateMatrixWorld(true);
             if (k > 0) { springs.update(new Vector3(), velocity, 0, t, dt); }
             const w = Math.PI * 2 / T * t; wind.set(0.35 * Math.sin(w) + 0.2 * Math.sin(2 * w + 1), 0, -speed + 0.25 * Math.cos(w));
-            model.updateMatrixWorld(true); cloth.update(wind, dt);
+            model.updateMatrixWorld(true); cloth.update(wind, dt); loose.update(wind, dt);
             if (k >= n * warm) { shots.push(moved.map((o) => ({ p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() }))); }
         }
         mixer.stopAllAction(); mixer.uncacheRoot(model);

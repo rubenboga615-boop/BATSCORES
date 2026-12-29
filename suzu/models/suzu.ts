@@ -9,7 +9,7 @@ import { buildHead, shadeFace } from "./head";
 import { buildLegs } from "./legs";
 import { pilotClips } from "./moves";
 import { pierced, settle } from "./motion";
-import { ACROSS, DOWN, buildOutfit, skirtChains } from "./outfit";
+import { ACROSS, DOWN, buildOutfit, looseChains, skirtChains } from "./outfit";
 import { HEAD, buildRig, kneeChains } from "./rig";
 import { Sculpt } from "./sculpt";
 import { shadeIn } from "./shade";
@@ -20,7 +20,7 @@ declare const process: { env: Record<string, string | undefined> };
 /** Suzu, the fox who carries letters: her bones, the parts that hang on them, and her clips. */
 export default async function bake(): Promise<s.ModelWithAnimations> {
     const { root, bones } = skeleton();
-    const rig = buildRig(root, bones, [...skirtChains(), ...hairChains(), ...foxChains(), ...kneeChains()]), fig = figureOf(rig), made = (): Sculpt => new Sculpt(rig.segments);
+    const rig = buildRig(root, bones, [...skirtChains(), ...hairChains(), ...foxChains(), ...kneeChains()], looseChains), fig = figureOf(rig), made = (): Sculpt => new Sculpt(rig.segments);
     const torso = made(), legs = made(), outfit = made(), face = made(), hair = made();
     await buildTorso(rig, fig, torso);
     await buildLegs(rig, fig, legs);
